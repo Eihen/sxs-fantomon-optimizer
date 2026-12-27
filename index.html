@@ -169,7 +169,12 @@
         <div id="materials-form"></div>
         <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <button id="run-btn" type="button">Calculate</button>
+          <button id="share-btn" type="button" class="secondary">Copy Share Link</button>
           <span id="status" class="muted"></span>
+        </div>
+        <div id="share-feedback" class="muted" style="margin-top:6px;"></div>
+        <div id="share-box" style="display:none;margin-top:6px;">
+          <input id="share-url" type="text" readonly aria-label="Shareable settings link" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;">
         </div>
       </div>
 
@@ -237,6 +242,7 @@
     import { PET_TREES } from "./petTrees.js";
     import { optimizeFantomonSetup } from "./optimizer.js";
     import { generateDeterministicInsights } from "./insights.js";
+    import { buildShareUrl, decodeShareState, readShareParam } from "./shareState.js";
 
     function debounce(fn, delay = 250) {
       let timer = null;
@@ -257,19 +263,39 @@
       advancedOpen: false,
     };
 
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (Array.isArray(saved?.enabled)) state.enabled = new Set(saved.enabled);
-      if (saved?.synchro) state.synchro = { ...state.synchro, ...saved.synchro };
-      if (saved?.materials) state.materials = { ...state.materials, ...saved.materials };
-      if (saved?.preset && (WEIGHT_PRESETS[saved.preset] || saved.preset === "custom")) {
-        state.preset = saved.preset;
+    let loadedFromShare = false;
+    let shareError = false;
+    const shareParam = readShareParam(window.location);
+    if (shareParam !== null) {
+      try {
+        const shared = decodeShareState(shareParam);
+        state.enabled = new Set(shared.enabled);
+        state.synchro = { ...shared.synchro };
+        state.materials = shared.materials;
+        state.preset = shared.preset;
+        state.priority = [...shared.priority];
+        loadedFromShare = true;
+      } catch (_) {
+        shareError = true;
       }
-      if (Array.isArray(saved?.priority) && saved.priority.length === STAT_KEYS.length) {
-        state.priority = saved.priority;
-      }
-      if (typeof saved?.advancedOpen === "boolean") state.advancedOpen = saved.advancedOpen;
-    } catch (_) {}
+    }
+
+    // A valid shared link fully overrides saved settings (localStorage is not read).
+    if (!loadedFromShare) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (Array.isArray(saved?.enabled)) state.enabled = new Set(saved.enabled);
+        if (saved?.synchro) state.synchro = { ...state.synchro, ...saved.synchro };
+        if (saved?.materials) state.materials = { ...state.materials, ...saved.materials };
+        if (saved?.preset && (WEIGHT_PRESETS[saved.preset] || saved.preset === "custom")) {
+          state.preset = saved.preset;
+        }
+        if (Array.isArray(saved?.priority) && saved.priority.length === STAT_KEYS.length) {
+          state.priority = saved.priority;
+        }
+        if (typeof saved?.advancedOpen === "boolean") state.advancedOpen = saved.advancedOpen;
+      } catch (_) {}
+    }
 
     const saveState = debounce(() => {
       try {
@@ -432,6 +458,49 @@
       saveState();
     });
     renderPriorityUI();
+
+    const shareBtn = document.getElementById("share-btn");
+    const shareFeedback = document.getElementById("share-feedback");
+    const shareBox = document.getElementById("share-box");
+    const shareUrlInput = document.getElementById("share-url");
+
+    if (loadedFromShare) {
+      shareFeedback.textContent = "Loaded settings from the shared link; saved localStorage settings were ignored.";
+    } else if (shareError) {
+      shareFeedback.textContent = "Invalid share link — loaded saved settings instead.";
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      try {
+        shareUrlInput.focus();
+        shareUrlInput.select();
+        return document.execCommand("copy");
+      } catch (_) {
+        return false;
+      }
+    }
+
+    shareBtn.addEventListener("click", async () => {
+      let url;
+      try {
+        url = buildShareUrl(state, window.location.href);
+      } catch (_) {
+        shareFeedback.textContent = "Could not create a share link from the current settings.";
+        return;
+      }
+      shareUrlInput.value = url;
+      shareBox.style.display = "block";
+      const copied = await copyText(url);
+      shareFeedback.textContent = copied
+        ? "Share link copied. Opening it uses these settings and ignores saved localStorage settings."
+        : "Share link ready below — copy it manually.";
+    });
 
     function toBudget(role) {
       return materialsToBudget(state.materials[role]);

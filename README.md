@@ -14,6 +14,7 @@ Static ES-module calculator (no backend required, no build step). Serve over HTT
 - Next optimized breakpoints per role: the exact allocation step the role DP switches to as budget grows, with the shortfall needed and the following steps (including any page swaps).
 - Side-by-side insight cards (shared comparison component) showing each alternative's raw score & stats and its diff from `#1`: full-budget greedy spread, capped-leader DP, and naive synchro slot ordering.
 - Role DP results are memoized by role-local slot shares, and each bucket keeps a Pareto frontier so cheaper states are not dropped.
+- Shareable settings links: **Copy Share Link** encodes the active roster, synchro values, per-role materials, preset, and custom priority into a compact URL hash (`#s=<base64url>`). Opening a shared link ignores saved `localStorage` settings; defaults and unchanged values are omitted to keep links short.
 - Second page `check-my-math.html` (linked from the main page) documents formulas, stable constant identifiers, catalog/tree value tables, reference sources, and in-game verified base values.
 
 ## GitHub Pages
