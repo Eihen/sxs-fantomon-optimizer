@@ -1,5 +1,7 @@
 # Sword x Staff — Fantomon Synchro & Aptitude Optimizer
 
+Access it here: https://eihen.github.io/sxs-fantomon-optimizer
+
 Static ES-module calculator (no backend required, no build step). Serve over HTTP (e.g. `npx serve .` or `python -m http.server 8080`), then open `http://localhost:8080/`.
 
 ## Highlights
@@ -24,6 +26,6 @@ This site is ready to host directly from the repository root:
 1. Push the repository contents to GitHub (default branch `main`).
 2. In the repository, open **Settings → Pages**.
 3. Under **Build and deployment**, choose **Deploy from a branch**, then select `main` and `/ (root)`.
-4. Open `https://<username>.github.io/<repository>/`.
+4. Open `https://eihen.github.io/sxs-fantomon-optimizer`.
 
 No build command, environment variables, or server is needed. All imports and links are relative, so the site works from a repository subpath. `.nojekyll` is included to bypass Jekyll processing.
