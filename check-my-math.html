@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Check My Math — Sword x Staff Fantomon Optimizer</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #4ade80;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    h1 { margin: 0; font-size: 26px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    h3 { margin: 16px 0 6px; font-size: 14px; color: var(--text); }
+    p { margin: 6px 0; }
+    a { color: var(--accent); }
+    ul { margin: 6px 0; padding-left: 20px; }
+    li { margin: 3px 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .back-link { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; text-decoration: none; font-weight: 600; white-space: nowrap; }
+    .back-link:hover { border-color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .table-scroll { overflow-x: auto; }
+    .pet-epic { color: #c084fc; font-weight: 600; }
+    .pet-legendary { color: #fb923c; font-weight: 600; }
+    .pet-mythic { color: #facc15; font-weight: 600; }
+
+    .formula { background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-x: auto; white-space: pre; line-height: 1.6; }
+    .formula.good { border-left-color: var(--good); }
+    .formula.warn { border-left-color: var(--warn); }
+    .note { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-top: 10px; }
+    .badge-truth { display: inline-block; background: rgba(74, 222, 128, 0.14); border: 1px solid rgba(74, 222, 128, 0.45); color: var(--good); border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; margin-left: 6px; }
+    .ref-links { list-style: disc; }
+    .ref-links a { font-weight: 600; }
+    .subgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .subcard { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .subcard h3 { margin-top: 0; }
+    details { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+    summary { cursor: pointer; font-weight: 700; color: var(--text); }
+    details .table-scroll { margin-top: 10px; }
+    code { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; font-size: 11px; }
+    .pill { display: inline-block; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-head">
+      <div>
+        <div class="eyebrow">Sword x Staff · Fantomon Optimizer</div>
+        <h1>Check My Math</h1>
+        <div class="muted">Formulas, hardcoded constants, and value tables used by the calculator.</div>
+      </div>
+      <a class="back-link" href="./index.html">← Back to Calculator</a>
+    </header>
+
+    <section class="card">
+      <h2>References &amp; Verification</h2>
+      <p>These external pages were used as <strong>reference</strong>:</p>
+      <ul class="ref-links">
+        <li><a href="https://www.purrwikimania.com/pets" target="_blank" rel="noopener noreferrer">purrwikimania.com/pets</a></li>
+        <li><a href="https://www.purrwikimania.com/pet-trees" target="_blank" rel="noopener noreferrer">purrwikimania.com/pet-trees</a></li>
+      </ul>
+      <ul>
+        <li><strong>Reference only:</strong> they were used to test and validate hypotheses, not as-is values or formulas.</li>
+        <li><strong>Double-checked:</strong> all values and formulas on those pages were double-checked by me against in-game values.</li>
+        <li><strong>In-game wins:</strong> where the reference pages and the game disagree, the in-game displayed value is always used. Final calculations may therefore differ from those pages due to divergences I observed in game.</li>
+      </ul>
+
+      <h3>In-game displayed values — level-181 base line <span class="badge-truth">Final source of truth</span></h3>
+      <p class="muted">Observed at 50% inheritance: 0 synchro bonus and a 50% slot.</p>
+      <div id="in-game-base-table" class="table-scroll"></div>
+
+      <h3>Full (100%) <code>Base_0,pet</code> used in the formulas</h3>
+      <p class="muted">The verified 50% values are doubled, because the 50% slot already applies a ×0.5 inheritance multiplier.</p>
+      <div id="full-base-table" class="table-scroll"></div>
+
+      <div class="note">
+        A generic formula with stable values for all levels could not be verified. These figures will be refined as more in-game data is collected.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Formulas</h2>
+
+      <h3>1. Material budget</h3>
+      <div class="formula">budget_role = materialsToBudget(materials)
+            = MATERIAL_UNITS.blue × blue
+            + MATERIAL_UNITS.purple × purple
+            + MATERIAL_UNITS.orange × orange</div>
+      <p class="muted"><code>MATERIAL_UNITS.blue = 1</code>, <code>MATERIAL_UNITS.purple = 4</code>, <code>MATERIAL_UNITS.orange = 16</code>. Default UI material counts are <code>DEFAULT_MATERIALS[role]</code>; their derived default budgets are <code>DEFAULT_BUDGETS[role]</code>.</p>
+
+      <h3>2. Inheritance share (slot + synchro)</h3>
+      <div class="formula">synchro = raw > SYNCHRO_PERCENT_THRESHOLD ? raw / 100 : raw
+slotShare = SLOT_SHARES[slot]      // main, side, or idle
+totalShare(pet) = slotShare + synchro</div>
+      <p class="muted">Identifiers: <code>SYNCHRO_PERCENT_THRESHOLD = 1.5</code>, <code>SLOT_SHARES.main = 1.0</code>, <code>SLOT_SHARES.side = 0.5</code>, <code>SLOT_SHARES.idle = 0.2</code>. Every active pet contributes, including pets not placed in Main/Sides (they use <code>SLOT_SHARES.idle</code>). The catalog's <code>synchroBonusPct</code> is stored as the bonus added on top of the slot share.</p>
+
+      <h3>3. Quality multipliers</h3>
+      <div id="quality-mult-table" class="table-scroll"></div>
+      <p class="muted">In the formulas below, <code>quality = pet.quality</code>, <code>QUALITY_FLAT_MULT[quality]</code> is the flat-node multiplier, and <code>QUALITY_PCT_MULT[quality]</code> is the percentage-node multiplier.</p>
+
+      <h3>4. Cumulative aptitude tree values (pages 1 → p)</h3>
+      <div class="formula">flat_table[k] = Σ PET_TREES[role][i][k]                    for k in FLAT_STAT_KEYS
+pct_table[k]  = Σ PET_TREES[role][i][FLAT_PCT_KEYS[k]]      for k in FLAT_STAT_KEYS
+pct_table[r]  = Σ PET_TREES[role][i][r]                    for r in PCT_STAT_KEYS</div>
+      <p class="muted">Index <code>i = 0 … p−1</code>. <code>FLAT_STAT_KEYS = ["atk", "def", "spd", "hp"]</code>; <code>PCT_STAT_KEYS = ["dmgBoost", "dmgReduction", "critRate", "accuracy", "blockRate"]</code>; <code>FLAT_PCT_KEYS = { hp: "hpPct", atk: "atkPct", def: "defPct", spd: "spdPct" }</code>. Tree values are stored per page as Mythic-base grants; the quality multipliers are applied in the formulas below. Page 0 has empty tables, but <code>PET_BASE_STATS_BY_QUALITY[quality]</code> still applies.</p>
+
+      <h3>5. Flat stats: HP, ATK, DEF, SPD</h3>
+      <div class="formula good">flat(pet, k, p) = (PET_BASE_STATS_BY_QUALITY[pet.quality][k]
+                  + QUALITY_FLAT_MULT[pet.quality] × flat_table[k])
+                  × (1 + QUALITY_PCT_MULT[pet.quality] × pct_table[k] / 100)
+
+inherited(pet, k, p) = (SLOT_SHARES[slot] + synchro) × flat(pet, k, p)</div>
+      <p class="muted"><code>pct_table[k]</code> is the matching percentage node for that stat via <code>FLAT_PCT_KEYS[k]</code> (HP → <code>hpPct</code>, ATK → <code>atkPct</code>, DEF → <code>defPct</code>, SPD → <code>spdPct</code>). Percentage values are stored in percentage points (25 = +25%).</p>
+
+      <h3>6. Percentage stats: DMG Boost, DMG Reduction, Crit Rate, Accuracy, Block Rate</h3>
+      <div class="formula good">pct(pet, r, p) = QUALITY_PCT_MULT[pet.quality] × pct_table[r]
+inherited(pet, r, p) = (SLOT_SHARES[slot] + synchro) × pct(pet, r, p)</div>
+      <p class="muted">These stats remain in percentage points; the UI displays them with a <code>%</code> suffix.</p>
+
+      <h3>7. Weighted value and total score</h3>
+      <div class="formula">w = priorityToWeights(priorityOrder)
+baseScore_pet = pet.baseScore ?? 0
+
+V_pet(p) = baseScore_pet + Σ STAT_KEYS w[k] × stat_pet,k(p)
+Score = Σ_roles Σ_pets in role (SLOT_SHARES[slot_pet] + synchro_pet) × V_pet(pages_pet)
+subject to Σ_pets in role cost_pet(pages_pet) ≤ budget_role
+           0 ≤ pages_pet ≤ MAX_APTITUDE_PAGES</div>
+      <p class="muted"><code>pet.baseScore</code> is currently unset (0) for all pets. Page costs come from the cumulative sum of <code>PET_TREES[role][i].cost</code>. Displayed setup stats use the same per-pet formulas and shares, summed by role and overall.</p>
+
+      <h3>8. Worked example</h3>
+      <p class="muted" id="example-caption"></p>
+      <div id="example-table" class="table-scroll"></div>
+
+      <h3>9. Stat priority weights</h3>
+      <div class="formula">rankFactor = (STAT_KEYS.length - index) / STAT_KEYS.length
+weight[k] = WEIGHT_COEFFICIENTS[k].scale
+          × (WEIGHT_COEFFICIENTS[k].base + WEIGHT_COEFFICIENTS[k].rankScale × rankFactor)</div>
+      <p class="muted"><code>index</code> is 0-based in the priority order (<code>WEIGHT_PRESETS.dps.priority</code> or <code>WEIGHT_PRESETS.tank.priority</code>), so the first stat has <code>rankFactor = 1.0</code>.</p>
+      <div id="weight-table" class="table-scroll"></div>
+      <div id="preset-order" class="muted" style="margin-top:8px;"></div>
+
+      <h3>10. Optimizer &amp; DP</h3>
+      <div class="subgrid">
+        <div class="subcard">
+          <h3>Slot search</h3>
+          <p class="muted">Enumerates every assignment of 1 Main + 3 Sides from the active pets; all remaining active pets get <code>SLOT_SHARES.idle</code>. For each slot assignment, each role is solved independently with the knapsack DP and its best score is added to the candidate total. Top <code>TOP_SLOT_CANDIDATES = 5</code> candidates are shown.</p>
+        </div>
+        <div class="subcard">
+          <h3>Role DP</h3>
+          <p class="muted">Bucketed knapsack over page choices (<code>0 … MAX_APTITUDE_PAGES = 30</code>). Bucket width = <code>DP_BUCKET_STEP = 10</code> base units. Each bucket keeps its Pareto frontier of non-dominated <code>(exactCost, score)</code> states, so a cheaper state is never discarded in favor of a slightly better state that may not fit later. Ties go to lower exact cost.</p>
+        </div>
+        <div class="subcard">
+          <h3>Next optimized breakpoints</h3>
+          <p class="muted">After #1 is chosen, each role's slots stay fixed. For the current budget <code>B</code> and score <code>S</code>, binary search finds the smallest <code>B* &gt; B</code> where re-solving the role DP gives a score strictly higher than <code>S + SCORE_EPSILON</code> (<code>SCORE_EPSILON = 1e-9</code>). The step's <code>shortfall = B* − baseBudget</code>; up to <code>MAX_BREAKPOINT_STEPS = 3</code> steps are computed. Allocation differences between optima become the suggested moves/swaps.</p>
+        </div>
+        <div class="subcard">
+          <h3>Comparison insights</h3>
+          <p class="muted">Alternatives are compared with <code>scoreDiff = alternative − #1</code> and <code>statDiff[k] = alternative[k] − #1[k]</code>. Cards cover the full-budget greedy spread, re-solving with the top invested pet capped one page lower, and naive slot ordering by highest synchro across all pets.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Hardcoded Constants</h2>
+      <div id="constants-table" class="table-scroll"></div>
+    </section>
+
+    <section class="card">
+      <h2>Fantomon Catalog</h2>
+      <p class="muted">Hardcoded roster values from <code>FANTOMON_CATALOG</code>. Each row is identified by <code>FANTOMON_CATALOG[id]</code>; base stats use <code>PET_BASE_STATS_BY_QUALITY[quality]</code> at the full (100%) level-181 baseline.</p>
+      <div id="catalog-table" class="table-scroll"></div>
+    </section>
+
+    <section class="card">
+      <h2>Ability Tree Value Tables (Mythic Base)</h2>
+      <p class="muted">Per-page grants for each role tree before quality multipliers. Each row is <code>PET_TREES[role][i]</code> (0-based index); column headers show the field identifiers. Pages <code>TREE_REPEAT_START_PAGE</code>–<code>MAX_APTITUDE_PAGES</code> (12–30) repeat <code>TREE_REPEAT_PAGES</code> (pages 8, 9, 10) in cost and stats.</p>
+      <div id="tree-details"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import {
+      DEFAULT_BUDGETS,
+      DEFAULT_MATERIALS,
+      DP_BUCKET_STEP,
+      FANTOMON_CATALOG,
+      FLAT_PCT_KEYS,
+      FLAT_STAT_KEYS,
+      MATERIAL_UNITS,
+      MAX_APTITUDE_PAGES,
+      MAX_BREAKPOINT_STEPS,
+      PCT_STAT_KEYS,
+      PET_BASE_LEVEL,
+      PET_BASE_STATS_BY_QUALITY,
+      PET_BASE_STATS_LV181_50PCT_VERIFIED,
+      QUALITY_COLORS,
+      QUALITY_FLAT_MULT,
+      QUALITY_PCT_MULT,
+      SCORE_EPSILON,
+      SLOT_SHARES,
+      STAT_KEYS,
+      STAT_LABELS,
+      STORAGE_KEY,
+      SYNCHRO_PERCENT_THRESHOLD,
+      TOP_SLOT_CANDIDATES,
+      WEIGHT_COEFFICIENTS,
+      WEIGHT_PRESETS,
+      materialsToBudget,
+      priorityToWeights,
+    } from "./fantomonLibrary.js";
+    import {
+      PET_TREES,
+      TREE_REPEAT_PAGES,
+      TREE_REPEAT_START_PAGE,
+    } from "./petTrees.js";
+    import { computePetStats, getQualityMults } from "./scoring.js";
+
+    const qualityMeta = [
+      { key: "epic", label: "Epic" },
+      { key: "legendary", label: "Legendary" },
+      { key: "mythic", label: "Mythic" },
+    ];
+
+    const num = (n) => Number(n ?? 0).toLocaleString();
+    const dec = (n, digits = 2) =>
+      Number(n ?? 0).toLocaleString(undefined, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+
+    // In-game 50% verified base table
+    document.getElementById("in-game-base-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Rarity</th>
+            <th>Identifier</th>
+            <th class="num">.hp</th>
+            <th class="num">.atk</th>
+            <th class="num">.def</th>
+            <th class="num">.spd</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${qualityMeta.map((q) => {
+            const s = PET_BASE_STATS_LV181_50PCT_VERIFIED[q.key];
+            return `
+              <tr>
+                <td class="pet-${q.key}">${q.label}</td>
+                <td><code>PET_BASE_STATS_LV181_50PCT_VERIFIED.${q.key}</code></td>
+                <td class="num">${num(s.hp)}</td>
+                <td class="num">${num(s.atk)}</td>
+                <td class="num">${num(s.def)}</td>
+                <td class="num">${num(s.spd)}</td>
+                <td><span class="pill">In-game · PET_BASE_LEVEL = ${PET_BASE_LEVEL}</span></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+
+    // Full 100% base table
+    document.getElementById("full-base-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Rarity</th>
+            <th>Identifier</th>
+            <th class="num">.hp</th>
+            <th class="num">.atk</th>
+            <th class="num">.def</th>
+            <th class="num">.spd</th>
+            <th>Derivation</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${qualityMeta.map((q) => {
+            const s = PET_BASE_STATS_BY_QUALITY[q.key];
+            return `
+              <tr>
+                <td class="pet-${q.key}">${q.label}</td>
+                <td><code>PET_BASE_STATS_BY_QUALITY.${q.key}</code></td>
+                <td class="num">${num(s.hp)}</td>
+                <td class="num">${num(s.atk)}</td>
+                <td class="num">${num(s.def)}</td>
+                <td class="num">${num(s.spd)}</td>
+                <td class="muted"><code>PET_BASE_STATS_LV181_50PCT_VERIFIED.${q.key}</code> × 2</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+
+    // Quality multipliers
+    document.getElementById("quality-mult-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Rarity</th>
+            <th>Flat identifier</th>
+            <th class="num">Flat value</th>
+            <th>Percent identifier</th>
+            <th class="num">Percent value</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${qualityMeta.map((q) => `
+            <tr>
+              <td class="pet-${q.key}">${q.label}</td>
+              <td><code>QUALITY_FLAT_MULT.${q.key}</code></td>
+              <td class="num">${QUALITY_FLAT_MULT[q.key]}</td>
+              <td><code>QUALITY_PCT_MULT.${q.key}</code></td>
+              <td class="num">${QUALITY_PCT_MULT[q.key]}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+
+    // Worked example: Legendary Zeioletus, DPS tree P1, Main slot, 0 synchro
+    const examplePet = FANTOMON_CATALOG.find((p) => p.id === "zeioletus");
+    const exampleTree = PET_TREES.dps;
+    const examplePage = exampleTree[0];
+    const exampleMults = getQualityMults(examplePet);
+    const exampleBase = PET_BASE_STATS_BY_QUALITY[examplePet.quality];
+    const exampleShare = SLOT_SHARES.main; // 0 synchro
+    const exampleStats = computePetStats(examplePet, exampleTree, 1);
+    const exampleQuality = examplePet.quality;
+
+    document.getElementById("example-caption").textContent =
+      `${examplePet.name} (${exampleQuality}) · PET_TREES.dps[0] · SLOT_SHARES.main = ${exampleShare.toFixed(2)}, synchro = 0. ` +
+      `Uses PET_BASE_STATS_BY_QUALITY.${exampleQuality}, QUALITY_FLAT_MULT.${exampleQuality} = ${exampleMults.flatMult}, ` +
+      `QUALITY_PCT_MULT.${exampleQuality} = ${exampleMults.pctMult}, and FLAT_PCT_KEYS for the matching percent nodes.`;
+
+    const flatExampleRows = FLAT_STAT_KEYS.map((k) => {
+      const pctKey = FLAT_PCT_KEYS[k];
+      const flatTable = examplePage[k] ?? 0;
+      const pctTable = examplePage[pctKey] ?? 0;
+      const expr = `(${num(exampleBase[k])} + ${exampleMults.flatMult} × ${num(flatTable)}) × (1 + ${exampleMults.pctMult} × ${pctTable} / 100)`;
+      return `
+        <tr>
+          <td>${STAT_LABELS[k]}<br><code>k = ${k}</code></td>
+          <td>
+            <code>PET_BASE_STATS_BY_QUALITY.${exampleQuality}.${k}</code><br>
+            <code>PET_TREES.dps[0].${k}</code><br>
+            <code>PET_TREES.dps[0].${pctKey}</code><br>
+            <code>QUALITY_FLAT_MULT.${exampleQuality}</code> · <code>QUALITY_PCT_MULT.${exampleQuality}</code><br>
+            <code>FLAT_PCT_KEYS.${k}</code> = <code>${pctKey}</code>
+          </td>
+          <td class="num">${num(exampleBase[k])}</td>
+          <td class="num">${num(flatTable)}</td>
+          <td class="num">${pctTable}%</td>
+          <td><code>${expr}</code></td>
+          <td class="num">${dec(exampleStats[k])}</td>
+          <td class="num">${dec(exampleStats[k] * exampleShare)}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const pctExampleRows = PCT_STAT_KEYS.map((k) => {
+      const pctTable = examplePage[k] ?? 0;
+      const expr = `${exampleMults.pctMult} × ${pctTable}%`;
+      return `
+        <tr>
+          <td>${STAT_LABELS[k]}<br><code>k = ${k}</code></td>
+          <td>
+            <code>PET_TREES.dps[0].${k}</code><br>
+            <code>QUALITY_PCT_MULT.${exampleQuality}</code><br>
+            <code>PCT_STAT_KEYS</code>
+          </td>
+          <td class="num">—</td>
+          <td class="num">—</td>
+          <td class="num">${pctTable}%</td>
+          <td><code>${expr}</code></td>
+          <td class="num">${dec(exampleStats[k])}%</td>
+          <td class="num">${dec(exampleStats[k] * exampleShare)}%</td>
+        </tr>
+      `;
+    }).join("");
+
+    document.getElementById("example-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Stat</th>
+            <th>Identifiers</th>
+            <th class="num">PET_BASE_STATS_BY_QUALITY[quality][k]</th>
+            <th class="num">flat_table[k]</th>
+            <th class="num">pct_table[k]</th>
+            <th>Calculation</th>
+            <th class="num">Before share</th>
+            <th class="num">Inherited × SLOT_SHARES.main (${exampleShare.toFixed(2)})</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${flatExampleRows}
+          ${pctExampleRows}
+        </tbody>
+      </table>
+    `;
+
+    // Weight table
+    const weightSpecs = STAT_KEYS.map((key) => {
+      const c = WEIGHT_COEFFICIENTS[key];
+      return {
+        key,
+        formula: `${c.scale} × (${c.base} + ${c.rankScale} × rankFactor)`,
+      };
+    });
+    const dpsWeights = priorityToWeights(WEIGHT_PRESETS.dps.priority);
+    const tankWeights = priorityToWeights(WEIGHT_PRESETS.tank.priority);
+
+    document.getElementById("weight-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Stat</th>
+            <th>Identifier</th>
+            <th>Weight formula</th>
+            <th class="num">DPS rank</th>
+            <th class="num">DPS weight</th>
+            <th class="num">Tank rank</th>
+            <th class="num">Tank weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${weightSpecs.map(({ key, formula }) => {
+            const dpsIdx = WEIGHT_PRESETS.dps.priority.indexOf(key);
+            const tankIdx = WEIGHT_PRESETS.tank.priority.indexOf(key);
+            return `
+              <tr>
+                <td>${STAT_LABELS[key]}<br><code>k = ${key}</code></td>
+                <td>
+                  <code>WEIGHT_COEFFICIENTS.${key}.scale</code><br>
+                  <code>WEIGHT_COEFFICIENTS.${key}.base</code><br>
+                  <code>WEIGHT_COEFFICIENTS.${key}.rankScale</code>
+                </td>
+                <td><code>weight[${key}] = ${formula}</code></td>
+                <td class="num">${dpsIdx + 1}</td>
+                <td class="num">${dpsWeights[key].toFixed(4)}</td>
+                <td class="num">${tankIdx + 1}</td>
+                <td class="num">${tankWeights[key].toFixed(4)}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+    document.getElementById("preset-order").innerHTML = `
+      <strong>DPS order (<code>WEIGHT_PRESETS.dps.priority</code>):</strong> ${WEIGHT_PRESETS.dps.priority.map((k) => STAT_LABELS[k]).join(" &gt; ")}<br>
+      <strong>Tank order (<code>WEIGHT_PRESETS.tank.priority</code>):</strong> ${WEIGHT_PRESETS.tank.priority.map((k) => STAT_LABELS[k]).join(" &gt; ")}
+    `;
+
+    // Hardcoded constants
+    const roleOrder = ["dps", "tank", "sup"];
+    const roleNames = { dps: "DPS", tank: "Tank", sup: "Support" };
+    const constantsRows = [
+      ["PET_BASE_LEVEL", String(PET_BASE_LEVEL), "Manually verified in-game; full baseline is 2× the observed 50% values"],
+      ["SYNCHRO_PERCENT_THRESHOLD", String(SYNCHRO_PERCENT_THRESHOLD), "Raw synchro above this is divided by 100"],
+      ["SLOT_SHARES.main", String(SLOT_SHARES.main), "Main slot share"],
+      ["SLOT_SHARES.side", String(SLOT_SHARES.side), "Side slot share"],
+      ["SLOT_SHARES.idle", String(SLOT_SHARES.idle), "Idle share for every other active pet"],
+      ["MATERIAL_UNITS.blue", String(MATERIAL_UNITS.blue), "Blue base units"],
+      ["MATERIAL_UNITS.purple", String(MATERIAL_UNITS.purple), "Purple = 4 blue"],
+      ["MATERIAL_UNITS.orange", String(MATERIAL_UNITS.orange), "Orange = 16 blue"],
+      ["MAX_APTITUDE_PAGES", String(MAX_APTITUDE_PAGES), "Pages 12–30 repeat pages 8, 9, 10"],
+      ["TREE_REPEAT_START_PAGE", String(TREE_REPEAT_START_PAGE), "First repeated page"],
+      ...TREE_REPEAT_PAGES.map((t, i) => [
+        `TREE_REPEAT_PAGES[${i}]`,
+        `{ page: ${t.page}, cost: ${num(t.cost)} }`,
+        `Template page ${t.page} and its page cost`,
+      ]),
+      ["DP_BUCKET_STEP", String(DP_BUCKET_STEP), "Base-unit bucket width; Pareto frontier kept per bucket"],
+      ["MAX_BREAKPOINT_STEPS", String(MAX_BREAKPOINT_STEPS), "Next optimized allocation steps per role"],
+      ["TOP_SLOT_CANDIDATES", String(TOP_SLOT_CANDIDATES), "#1 shown in hero; #2–#5 as runner-ups"],
+      ["SCORE_EPSILON", String(SCORE_EPSILON), "Strict-improvement threshold in breakpoints/UI"],
+      ...roleOrder.map((role) => [
+        `DEFAULT_MATERIALS.${role}`,
+        `blue ${num(DEFAULT_MATERIALS[role].blue)} · purple ${num(DEFAULT_MATERIALS[role].purple)} · orange ${num(DEFAULT_MATERIALS[role].orange)}`,
+        `${roleNames[role]} default UI material counts`,
+      ]),
+      ...roleOrder.map((role) => [
+        `DEFAULT_BUDGETS.${role}`,
+        num(DEFAULT_BUDGETS[role]),
+        `materialsToBudget(DEFAULT_MATERIALS.${role})`,
+      ]),
+      ["STORAGE_KEY", JSON.stringify(STORAGE_KEY), "Roster, synchro, materials, priority"],
+      ["STAT_KEYS", STAT_KEYS.join(", "), "All weighted stat keys"],
+      ["FLAT_STAT_KEYS", FLAT_STAT_KEYS.join(", "), "Flat stat keys"],
+      ["PCT_STAT_KEYS", PCT_STAT_KEYS.join(", "), "Percentage stat keys"],
+      ["FLAT_PCT_KEYS", Object.entries(FLAT_PCT_KEYS).map(([k, v]) => `${k} → ${v}`).join(" · "), "Flat stat to matching percent-node field"],
+      ["STAT_LABELS", Object.entries(STAT_LABELS).map(([k, v]) => `${k}: "${v}"`).join(", "), "Display labels per stat key"],
+      ["QUALITY_COLORS.epic", QUALITY_COLORS.epic, "Epic rarity color"],
+      ["QUALITY_COLORS.legendary", QUALITY_COLORS.legendary, "Legendary rarity color"],
+      ["QUALITY_COLORS.mythic", QUALITY_COLORS.mythic, "Mythic rarity color"],
+    ];
+    document.getElementById("constants-table").innerHTML = `
+      <table>
+        <thead><tr><th>Identifier</th><th>Value</th><th>Notes</th></tr></thead>
+        <tbody>
+          ${constantsRows.map(([identifier, value, notes]) => `
+            <tr><td><code>${identifier}</code></td><td><code>${value}</code></td><td class="muted">${notes}</td></tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+
+    // Catalog
+    document.getElementById("catalog-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Identifier</th>
+            <th>.role</th>
+            <th>.name</th>
+            <th>.quality</th>
+            <th class="num">.synchroBonusPct</th>
+            <th class="num">QUALITY_FLAT_MULT[quality]</th>
+            <th class="num">QUALITY_PCT_MULT[quality]</th>
+            <th class="num">PET_BASE_STATS_BY_QUALITY[quality].hp</th>
+            <th class="num">PET_BASE_STATS_BY_QUALITY[quality].atk</th>
+            <th class="num">PET_BASE_STATS_BY_QUALITY[quality].def</th>
+            <th class="num">PET_BASE_STATS_BY_QUALITY[quality].spd</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${FANTOMON_CATALOG.map((p) => {
+            const b = PET_BASE_STATS_BY_QUALITY[p.quality];
+            return `
+              <tr>
+                <td><code>FANTOMON_CATALOG.${p.id}</code></td>
+                <td>${p.role === "sup" ? "Support" : p.role === "tank" ? "Tank" : "DPS"}</td>
+                <td class="pet-${p.quality}">${p.name}</td>
+                <td>${p.quality}</td>
+                <td class="num">${p.synchroBonusPct.toFixed(1)}%</td>
+                <td class="num">${QUALITY_FLAT_MULT[p.quality]}</td>
+                <td class="num">${QUALITY_PCT_MULT[p.quality]}</td>
+                <td class="num">${num(b.hp)}</td>
+                <td class="num">${num(b.atk)}</td>
+                <td class="num">${num(b.def)}</td>
+                <td class="num">${num(b.spd)}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+
+    // Tree tables
+    const roleLabels = { dps: "DPS", tank: "Tank", sup: "Support" };
+    const treeHtml = ["dps", "tank", "sup"].map((role) => {
+      const pages = PET_TREES[role];
+      const rows = pages.map((p, idx) => `
+        <tr>
+          <td><code>PET_TREES.${role}[${idx}]</code></td>
+          <td class="num">P${p.page}</td>
+          <td class="num">${num(p.cost)}</td>
+          <td class="num">${num(p.hp)}</td>
+          <td class="num">${num(p.atk)}</td>
+          <td class="num">${num(p.def)}</td>
+          <td class="num">${num(p.spd)}</td>
+          <td class="num">${p.hpPct ?? 0}%</td>
+          <td class="num">${p.atkPct ?? 0}%</td>
+          <td class="num">${p.defPct ?? 0}%</td>
+          <td class="num">${p.spdPct ?? 0}%</td>
+          <td class="num">${p.dmgBoost ?? 0}%</td>
+          <td class="num">${p.dmgReduction ?? 0}%</td>
+          <td class="num">${p.critRate ?? 0}%</td>
+          <td class="num">${p.accuracy ?? 0}%</td>
+          <td class="num">${p.blockRate ?? 0}%</td>
+        </tr>
+      `).join("");
+      return `
+        <details>
+          <summary>${roleLabels[role]} tree — ${MAX_APTITUDE_PAGES} pages</summary>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Identifier</th>
+                  <th class="num">.page</th>
+                  <th class="num">.cost</th>
+                  <th class="num">.hp</th>
+                  <th class="num">.atk</th>
+                  <th class="num">.def</th>
+                  <th class="num">.spd</th>
+                  <th class="num">.hpPct</th>
+                  <th class="num">.atkPct</th>
+                  <th class="num">.defPct</th>
+                  <th class="num">.spdPct</th>
+                  <th class="num">.dmgBoost</th>
+                  <th class="num">.dmgReduction</th>
+                  <th class="num">.critRate</th>
+                  <th class="num">.accuracy</th>
+                  <th class="num">.blockRate</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>
+      `;
+    }).join("");
+    document.getElementById("tree-details").innerHTML = treeHtml;
+  </script>
+</body>
+</html>

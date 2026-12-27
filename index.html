@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sword x Staff — Fantomon Synchro & Aptitude Optimizer</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #4ade80;
+      --bad: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    h1, h2, h3 { margin: 0 0 10px; }
+    h2 { font-size: 16px; }
+    h3 { font-size: 14px; color: var(--muted); }
+
+    /* Top flex tables for Fantomon roster (3 side-by-side, natural wrap) */
+    .roster-flex { display: flex; flex-wrap: wrap; gap: 12px; }
+    .roster-col { flex: 1 1 320px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .pet-epic { color: #c084fc; font-weight: 600; }
+    .pet-legendary { color: #fb923c; font-weight: 600; }
+    .pet-mythic { color: #facc15; font-weight: 600; }
+    tr.pet-disabled td { opacity: 0.45; }
+    input[type="number"] { width: 76px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+    input[type="checkbox"] { cursor: pointer; }
+
+    /* Controls strip */
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .mat-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 8px; align-items: center; margin-bottom: 6px; }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    button { background: var(--accent); color: #0b1120; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    button.active { outline: 2px solid var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .priority-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .prio-item { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 8px; font-size: 12px; }
+    .prio-item button { padding: 1px 6px; font-size: 11px; border-radius: 6px; }
+
+    /* Visual results */
+    .hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-left: 4px solid var(--accent); }
+    .stats-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-top: 8px; }
+    .stat-pill { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .stat-pill .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-pill .val { font-size: 16px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+    .role-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+    .role-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; font-size: 12px; }
+    .bar { height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar > div { height: 100%; background: var(--accent); }
+
+    .leftover-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+    .warn { color: var(--warn); font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .doc-link { color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+    .doc-link:hover { background: rgba(56, 189, 248, 0.16); }
+    .disclaimer { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; }
+    .disclaimer h2 { font-size: 13px; color: var(--warn); margin-bottom: 4px; }
+    .disclaimer ul { margin: 6px 0 0; padding-left: 18px; }
+    .disclaimer li { margin: 1px 0; }
+
+    /* Shared comparison cards (runner-ups + insights) */
+    .cmp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .runners-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+    .cmp-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .cmp-card.compact { background: rgba(15, 23, 42, 0.55); border-color: #2b3a52; padding: 8px 10px; font-size: 12px; }
+    .cmp-card.compact strong { font-weight: 600; }
+    .cmp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .cmp-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .cmp-tag { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); text-transform: uppercase; }
+    .cmp-score { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+    .cmp-score-diff { font-size: 12px; font-weight: 700; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--bg); white-space: nowrap; }
+    .cmp-sub { margin-top: 2px; font-size: 11px; line-height: 1.35; }
+    .cmp-desc { margin-top: 4px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .stat-diff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; margin-top: 8px; }
+    .stat-diff { background: var(--bg); border: 1px solid var(--border); border-left-width: 3px; border-radius: 8px; padding: 5px 8px; }
+    .stat-diff.up { border-left-color: var(--good); }
+    .stat-diff.down { border-left-color: var(--bad); }
+    .stat-diff.flat { border-left-color: var(--border); opacity: 0.8; }
+    .sd-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sd-raw { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sd-delta { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .up { color: var(--good); }
+    .down { color: var(--bad); }
+    .flat { color: var(--muted); }
+    .cmp-card.compact .stat-diff-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 4px; }
+    .cmp-card.compact .stat-diff { padding: 4px 6px; }
+    .cmp-card.compact .sd-raw { font-size: 12px; }
+
+    /* Per-role inherited stat breakdown */
+    .role-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 4px 8px; margin-top: 6px; }
+    .rs-item { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+    .rs-item span { color: var(--muted); }
+    .rs-item.zero { opacity: 0.5; }
+
+    /* Next optimized breakpoint steps */
+    .step-primary { margin-top: 8px; background: var(--bg); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 8px; }
+    .step-main { font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .step-main .arrow { color: var(--accent); font-weight: 700; }
+    .step-need { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .step-need strong { color: var(--warn); }
+    .gain-chip { margin-left: auto; background: rgba(74, 222, 128, 0.12); color: var(--good); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .move-chips { margin-top: 6px; }
+    .move-chip { border-radius: 999px; padding: 2px 8px; font-size: 11px; background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap; }
+    .move-chip.up { border-color: rgba(74, 222, 128, 0.35); }
+    .move-chip.down { border-color: rgba(248, 113, 113, 0.35); }
+    .steps-followups { margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+    .sf-title { font-size: 11px; margin-bottom: 4px; }
+    .step-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; padding: 3px 0; }
+    .step-row + .step-row { border-top: 1px solid rgba(51, 65, 85, 0.5); }
+    .step-row .need { color: var(--warn); font-weight: 700; white-space: nowrap; }
+    .step-row .gain { color: var(--good); font-weight: 700; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Top: 3 flex tables side by side -->
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">Fantomon Roster (Synchro Bonus -20%)</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="muted">Color = Rarity (Purple: Epic, Orange: Legendary, Yellow: Mythic)</span>
+          <a class="doc-link" href="./check-my-math.html">Check my math →</a>
+        </div>
+      </div>
+      <div id="roster-flex" class="roster-flex"></div>
+    </section>
+
+    <!-- Base stat baseline disclaimer -->
+    <section class="disclaimer">
+      <h2>Base Stat Disclaimer — Level 181</h2>
+      <div>
+        A generic formula with stable values for all levels could not be verified, so pet base stats
+        (<strong>Base₀,pet</strong>) currently use manually verified level-181 in-game values
+        per rarity. Those verified numbers were observed at
+        <strong>50% inheritance</strong> (0 synchro, 50% slot), so they are doubled to derive the
+        full (100%) baseline used in the formula:
+      </div>
+      <ul>
+        <li><strong>Epic:</strong> HP 105,600 · ATK 21,000 · DEF 21,000 · SPD 16,920 <span class="muted">(verified 52,800 / 10,500 / 10,500 / 8,460 ×2)</span></li>
+        <li><strong>Legendary:</strong> HP 158,600 · ATK 31,600 · DEF 31,600 · SPD 25,200 <span class="muted">(verified 79,300 / 15,800 / 15,800 / 12,600 ×2)</span></li>
+        <li><strong>Mythic:</strong> HP 210,000 · ATK 42,200 · DEF 42,200 · SPD 33,800 <span class="muted">(verified 105,000 / 21,100 / 21,100 / 16,900 ×2)</span></li>
+      </ul>
+      <div class="muted" style="margin-top:4px;">
+        These figures will be refined as more in-game data is collected.
+      </div>
+    </section>
+
+    <!-- Controls: Materials + Stat Priority Presets / Advanced -->
+    <section class="controls-grid">
+      <div class="card">
+        <h2>Materials (Base Units = Blue + 4×Purple + 16×Orange)</h2>
+        <div id="materials-form"></div>
+        <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button id="run-btn" type="button">Calculate</button>
+          <span id="status" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Stat Optimization Priority</h2>
+        <div class="preset-row">
+          <button id="preset-dps" type="button" class="secondary active">DPS Preset</button>
+          <button id="preset-tank" type="button" class="secondary">Tank Preset</button>
+          <button id="toggle-adv" type="button" class="secondary">Advanced Order</button>
+        </div>
+        <div id="priority-summary" class="muted"></div>
+        <div class="muted" style="margin-top:8px;font-size:12px;">
+          <strong>Tank preset is a guess:</strong> I don't know what the actual tank stat priorities should be and just threw a random order together. If you have a better suggestion, let me know!
+        </div>
+        <div id="advanced-priority" class="priority-list" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- Hero #1 Configuration -->
+    <section id="hero-card" class="card hero">
+      <div>
+        <div class="muted">OPTIMAL CONFIGURATION</div>
+        <h2 id="hero-title" style="font-size:20px;margin-top:4px;">Run Calculate to see results</h2>
+        <div id="hero-slots" class="muted"></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="muted">COMPARE SCORE</div>
+        <div id="hero-score" style="font-size:16px;font-weight:700;color:var(--muted);">—</div>
+      </div>
+      <div id="hero-stats" class="stats-strip" style="flex-basis:100%;"></div>
+      <div id="hero-roles" class="role-cols" style="flex-basis:100%;"></div>
+      <div style="flex-basis:100%;">
+        <h3 style="margin:12px 0 0;">Runner-Ups (#2–#5) vs #1</h3>
+        <div id="hero-runners" class="cmp-grid runners-grid"></div>
+      </div>
+    </section>
+
+    <!-- Leftover material recommendations -->
+    <section class="card">
+      <h2>Next Optimized Breakpoints (Leftover Materials)</h2>
+      <div class="muted" style="margin-bottom:10px;">Each step is the next allocation the optimizer switches to as you gain materials — re-solved with #1's slots held fixed, including any page swaps needed.</div>
+      <div id="leftover-grid" class="leftover-grid"></div>
+    </section>
+
+    <!-- Side-by-side visual insights -->
+    <section class="card">
+      <h2>Why #1 Won (Full-Budget Comparisons)</h2>
+      <div class="muted" style="margin-bottom:10px;">Each card shows the alternative allocation's raw score &amp; inherited stats, plus its diff from #1.</div>
+      <div id="insights-grid" class="insights-grid"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import {
+      DEFAULT_MATERIALS,
+      FANTOMON_CATALOG,
+      SCORE_EPSILON,
+      STAT_KEYS,
+      STAT_LABELS,
+      STORAGE_KEY,
+      WEIGHT_PRESETS,
+      materialsToBudget,
+      priorityToWeights,
+    } from "./fantomonLibrary.js";
+    import { PET_TREES } from "./petTrees.js";
+    import { optimizeFantomonSetup } from "./optimizer.js";
+    import { generateDeterministicInsights } from "./insights.js";
+
+    function debounce(fn, delay = 250) {
+      let timer = null;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
+    const state = {
+      enabled: new Set(FANTOMON_CATALOG.map((p) => p.id)),
+      synchro: Object.fromEntries(FANTOMON_CATALOG.map((p) => [p.id, p.synchroBonusPct])),
+      materials: Object.fromEntries(
+        Object.entries(DEFAULT_MATERIALS).map(([role, materials]) => [role, { ...materials }])
+      ),
+      preset: "dps",
+      priority: [...WEIGHT_PRESETS.dps.priority],
+      advancedOpen: false,
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (Array.isArray(saved?.enabled)) state.enabled = new Set(saved.enabled);
+      if (saved?.synchro) state.synchro = { ...state.synchro, ...saved.synchro };
+      if (saved?.materials) state.materials = { ...state.materials, ...saved.materials };
+      if (saved?.preset && (WEIGHT_PRESETS[saved.preset] || saved.preset === "custom")) {
+        state.preset = saved.preset;
+      }
+      if (Array.isArray(saved?.priority) && saved.priority.length === STAT_KEYS.length) {
+        state.priority = saved.priority;
+      }
+      if (typeof saved?.advancedOpen === "boolean") state.advancedOpen = saved.advancedOpen;
+    } catch (_) {}
+
+    const saveState = debounce(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          enabled: [...state.enabled],
+          synchro: state.synchro,
+          materials: state.materials,
+          preset: state.preset,
+          priority: state.priority,
+          advancedOpen: state.advancedOpen,
+        }));
+      } catch (_) {}
+    }, 250);
+
+    const rosterFlex = document.getElementById("roster-flex");
+    const roleMeta = [
+      { key: "dps", label: "DPS" },
+      { key: "tank", label: "Tank" },
+      { key: "sup", label: "Support" },
+    ];
+
+    for (const rm of roleMeta) {
+      const col = document.createElement("div");
+      col.className = "roster-col";
+      const rows = FANTOMON_CATALOG
+        .filter((p) => p.role === rm.key)
+        .map((p) => {
+          const checked = state.enabled.has(p.id);
+          return `
+            <tr class="${checked ? "" : "pet-disabled"}">
+              <td style="width:28px;">
+                <input type="checkbox" data-toggle="${p.id}" ${checked ? "checked" : ""}>
+              </td>
+              <td class="pet-${p.quality}">${p.name}</td>
+              <td style="text-align:right;">
+                <input type="number" step="0.1" data-synchro="${p.id}" value="${state.synchro[p.id]}">
+              </td>
+            </tr>
+          `;
+        }).join("");
+      col.innerHTML = `
+        <h3>${rm.label}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Fantomon</th>
+              <th style="text-align:right;">Synchro %</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+      rosterFlex.appendChild(col);
+    }
+
+    const matForm = document.getElementById("materials-form");
+    for (const rm of roleMeta) {
+      const m = state.materials[rm.key];
+      const div = document.createElement("div");
+      div.className = "mat-row";
+      div.innerHTML = `
+        <strong>${rm.label}</strong>
+        <input type="number" data-role="${rm.key}" data-tier="blue" value="${m.blue}" title="Blue">
+        <input type="number" data-role="${rm.key}" data-tier="purple" value="${m.purple}" title="Purple (×4)">
+        <input type="number" data-role="${rm.key}" data-tier="orange" value="${m.orange}" title="Orange (×16)">
+      `;
+      matForm.appendChild(div);
+    }
+
+    const runBtn = document.getElementById("run-btn");
+    const status = document.getElementById("status");
+
+    function updateGuardrail() {
+      const count = state.enabled.size;
+      runBtn.disabled = count < 4;
+      status.textContent = count < 4 ? "Select at least 4 Fantomons" : `${count} active pets`;
+    }
+    updateGuardrail();
+
+    rosterFlex.addEventListener("change", (e) => {
+      const cb = e.target.closest("input[data-toggle]");
+      if (!cb) return;
+      const id = cb.dataset.toggle;
+      const tr = cb.closest("tr");
+      if (cb.checked) {
+        state.enabled.add(id);
+        tr?.classList.remove("pet-disabled");
+      } else {
+        state.enabled.delete(id);
+        tr?.classList.add("pet-disabled");
+      }
+      updateGuardrail();
+      saveState();
+    });
+
+    rosterFlex.addEventListener("input", (e) => {
+      const inp = e.target.closest("input[data-synchro]");
+      if (!inp) return;
+      state.synchro[inp.dataset.synchro] = Number(inp.value) || 0;
+      saveState();
+    });
+
+    matForm.addEventListener("input", (e) => {
+      const inp = e.target.closest("input[data-role]");
+      if (!inp) return;
+      state.materials[inp.dataset.role][inp.dataset.tier] = Number(inp.value) || 0;
+      saveState();
+    });
+
+    const prioSummary = document.getElementById("priority-summary");
+    const advBox = document.getElementById("advanced-priority");
+    const presetDpsBtn = document.getElementById("preset-dps");
+    const presetTankBtn = document.getElementById("preset-tank");
+    const toggleAdvBtn = document.getElementById("toggle-adv");
+
+    function renderPriorityUI() {
+      presetDpsBtn.classList.toggle("active", state.preset === "dps");
+      presetTankBtn.classList.toggle("active", state.preset === "tank");
+      prioSummary.textContent = "Order: " + state.priority.map((k) => STAT_LABELS[k]).join(" > ");
+      advBox.style.display = state.advancedOpen ? "flex" : "none";
+      advBox.innerHTML = state.priority.map((k, idx) => `
+        <div class="prio-item">
+          <span>${idx + 1}. ${STAT_LABELS[k]}</span>
+          <button type="button" class="secondary" data-move="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="secondary" data-move="down" data-idx="${idx}" ${idx === state.priority.length - 1 ? "disabled" : ""}>↓</button>
+        </div>
+      `).join("");
+    }
+
+    presetDpsBtn.addEventListener("click", () => {
+      state.preset = "dps";
+      state.priority = [...WEIGHT_PRESETS.dps.priority];
+      renderPriorityUI();
+      saveState();
+    });
+    presetTankBtn.addEventListener("click", () => {
+      state.preset = "tank";
+      state.priority = [...WEIGHT_PRESETS.tank.priority];
+      renderPriorityUI();
+      saveState();
+    });
+    toggleAdvBtn.addEventListener("click", () => {
+      state.advancedOpen = !state.advancedOpen;
+      renderPriorityUI();
+      saveState();
+    });
+    advBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-move]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const dir = btn.dataset.move === "up" ? -1 : 1;
+      const target = idx + dir;
+      if (target < 0 || target >= state.priority.length) return;
+      const tmp = state.priority[idx];
+      state.priority[idx] = state.priority[target];
+      state.priority[target] = tmp;
+      state.preset = "custom";
+      renderPriorityUI();
+      saveState();
+    });
+    renderPriorityUI();
+
+    function toBudget(role) {
+      return materialsToBudget(state.materials[role]);
+    }
+
+    const DISPLAY_STATS = ["atk", "dmgBoost", "dmgReduction", "critRate", "accuracy", "blockRate", "spd", "def", "hp"];
+    const PCT_KEYS = new Set(["dmgBoost", "dmgReduction", "critRate", "accuracy", "blockRate"]);
+
+    function formatStatVal(key, val) {
+      if (PCT_KEYS.has(key)) return `${val.toFixed(1)}%`;
+      return Math.round(val).toLocaleString();
+    }
+
+    function formatScore(val) {
+      return Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatStatDiff(key, diff) {
+      const abs = Math.abs(diff);
+      if (PCT_KEYS.has(key)) {
+        const decimals = abs >= 1 ? 1 : 2;
+        const rounded = Number(abs.toFixed(decimals));
+        return { text: rounded === 0 ? "—" : `${rounded.toFixed(decimals)}%`, zero: rounded === 0 };
+      }
+      const rounded = Math.round(abs);
+      return { text: rounded === 0 ? "—" : rounded.toLocaleString(), zero: rounded === 0 };
+    }
+
+    function arrowFor(cls) {
+      return cls === "up" ? "▲" : cls === "down" ? "▼" : "•";
+    }
+
+    // Shared stat grid for every comparison: raw value + colored diff vs #1.
+    function renderStatDiffGrid(stats, baselineStats) {
+      return `<div class="stat-diff-grid">${DISPLAY_STATS.map((k) => {
+        const raw = stats?.[k] ?? 0;
+        const diff = raw - (baselineStats?.[k] ?? 0);
+        const info = formatStatDiff(k, diff);
+        const cls = info.zero ? "flat" : diff > 0 ? "up" : "down";
+        return `
+          <div class="stat-diff ${cls}" title="${STAT_LABELS[k]}: ${formatStatVal(k, raw)} vs #1">
+            <div class="sd-label">${STAT_LABELS[k]}</div>
+            <div class="sd-raw">${formatStatVal(k, raw)}</div>
+            <div class="sd-delta ${cls}">${cls === "flat" ? "—" : `${arrowFor(cls)} ${info.text}`}</div>
+          </div>
+        `;
+      }).join("")}</div>`;
+    }
+
+    // Shared comparison card: used by both hero runner-ups and insight cards.
+    function renderComparisonCard({ tag, title, subtitle, description, score, baselineScore, stats, baselineStats, chips, compact = false }) {
+      const scoreDiff = Math.abs(score - baselineScore) < 0.005 ? 0 : score - baselineScore;
+      const cls = scoreDiff > 0 ? "up" : scoreDiff < 0 ? "down" : "flat";
+      return `
+        <div class="cmp-card ${compact ? "compact" : ""}">
+          <div class="cmp-head">
+            <div class="cmp-title">${tag ? `<span class="cmp-tag">${tag}</span>` : ""}<strong>${title}</strong></div>
+            <div class="cmp-score">${formatScore(score)} <span class="cmp-score-diff ${cls}" title="Difference vs #1">${cls === "flat" ? "±0.00" : `${arrowFor(cls)} ${formatScore(Math.abs(scoreDiff))}`}</span></div>
+          </div>
+          ${subtitle ? `<div class="cmp-sub muted">${subtitle}</div>` : ""}
+          ${description ? `<div class="cmp-desc">${description}</div>` : ""}
+          ${chips ? `<div class="chips">${chips}</div>` : ""}
+          ${renderStatDiffGrid(stats, baselineStats)}
+        </div>
+      `;
+    }
+
+    function renderRoleBoxes(container, result, budgets, pets) {
+      container.innerHTML = roleMeta.map((rm) => {
+        const b = budgets[rm.key] ?? 0;
+        const s = result.spent[rm.key] ?? 0;
+        const pct = b > 0 ? Math.min(100, Math.round((s / b) * 100)) : 0;
+        const invested = pets
+          .filter((p) => p.role === rm.key && (result.allocations[p.id] ?? 0) > 0)
+          .sort((a, bPet) => (result.allocations[bPet.id] ?? 0) - (result.allocations[a.id] ?? 0))
+          .map((p) => `<span class="chip pet-${p.quality}">${p.name} P${result.allocations[p.id]}</span>`)
+          .join("");
+        const roleStats = result.stats?.byRole?.[rm.key] ?? {};
+        const statsHtml = DISPLAY_STATS.map((k) => {
+          const v = roleStats[k] ?? 0;
+          return `<div class="rs-item ${Math.abs(v) < SCORE_EPSILON ? "zero" : ""}"><span>${STAT_LABELS[k]}</span><strong>${formatStatVal(k, v)}</strong></div>`;
+        }).join("");
+        return `
+          <div class="role-box">
+            <div style="display:flex;justify-content:space-between;">
+              <strong>${rm.label}</strong>
+              <span class="muted">${s.toLocaleString()} / ${b.toLocaleString()}</span>
+            </div>
+            <div class="bar"><div style="width:${pct}%"></div></div>
+            <div class="chips">${invested || '<span class="muted">No pages invested</span>'}</div>
+            <div class="muted" style="margin-top:8px;font-size:11px;">Inherited stats</div>
+            <div class="role-stats">${statsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSwapChips(moves, primary) {
+      const parts = [];
+      for (const m of moves) {
+        if (m.direction === "up" && m.petId === primary?.petId) continue;
+        const cls = m.direction === "up" ? "up" : "down";
+        const arrow = m.direction === "up" ? "▲" : "▼";
+        parts.push(`<span class="move-chip ${cls}">${arrow} <span class="pet-${m.quality}">${m.petName}</span> P${m.fromPage}→P${m.toPage}</span>`);
+      }
+      return parts.length ? `<div class="chips move-chips">${parts.join("")}</div>` : "";
+    }
+
+    function renderStepRow(step) {
+      const p = step.primary;
+      const swaps = step.moves.filter((m) => !(m.direction === "up" && m.petId === p?.petId));
+      const swapText = swaps.length
+        ? ` <span class="muted">(${swaps.map((m) => `${m.direction === "up" ? "▲" : "▼"} ${m.petName} P${m.fromPage}→P${m.toPage}`).join(", ")})</span>`
+        : "";
+      return `
+        <div class="step-row">
+          <div>
+            <span class="need">+${step.shortfall.toLocaleString()}</span> total ·
+            <strong class="pet-${p?.quality}">${p?.petName ?? "Reallocation"}</strong> P${p?.fromPage ?? 0}→P${p?.toPage ?? 0}${swapText}
+          </div>
+          <span class="gain">+${formatScore(step.gain)}</span>
+        </div>
+      `;
+    }
+
+    runBtn.addEventListener("click", () => {
+      if (state.enabled.size < 4) {
+        updateGuardrail();
+        return;
+      }
+      status.textContent = "Calculating...";
+
+      const activePets = FANTOMON_CATALOG
+        .filter((p) => state.enabled.has(p.id))
+        .map((p) => ({
+          ...p,
+          synchroBonusPct: state.synchro[p.id],
+        }));
+      const budgets = { dps: toBudget("dps"), tank: toBudget("tank"), sup: toBudget("sup") };
+      const weights = priorityToWeights(state.priority);
+
+      const best = optimizeFantomonSetup({
+        pets: activePets,
+        trees: PET_TREES,
+        budgets,
+        weights,
+      });
+      if (!best) {
+        status.textContent = "Select at least 4 Fantomons to fill 1 Main + 3 Sides";
+        return;
+      }
+
+      document.getElementById("hero-title").textContent = `#1 ${best.mainSlot} Main`;
+      document.getElementById("hero-slots").textContent = `50% Sides: ${best.sideSlots.join(", ")}`;
+      document.getElementById("hero-score").textContent = `${best.totalScore.toFixed(2)} pts`;
+
+      document.getElementById("hero-stats").innerHTML = DISPLAY_STATS.map((k) => `
+        <div class="stat-pill">
+          <div class="label">${STAT_LABELS[k]}</div>
+          <div class="val">${formatStatVal(k, best.stats?.total?.[k] ?? 0)}</div>
+        </div>
+      `).join("");
+
+      renderRoleBoxes(document.getElementById("hero-roles"), best, budgets, activePets);
+
+      // Runner-ups #2–#5 inside the main panel, below #1 (compact comparison cards).
+      const runners = (best.topCandidates ?? []).slice(1, 5);
+      const heroRunners = document.getElementById("hero-runners");
+      if (!runners.length) {
+        heroRunners.innerHTML = `<div class="muted">No runner-up configurations with the current roster.</div>`;
+      } else {
+        const baselineStats = best.stats?.total ?? {};
+        heroRunners.innerHTML = runners.map((r, idx) => {
+          const invested = activePets
+            .filter((p) => (r.allocations[p.id] ?? 0) > 0)
+            .sort((a, bPet) => (r.allocations[bPet.id] ?? 0) - (r.allocations[a.id] ?? 0))
+            .map((p) => `<span class="chip pet-${p.quality}">${p.name} P${r.allocations[p.id]}</span>`)
+            .join("");
+          const spentTotal = (r.spent?.dps ?? 0) + (r.spent?.tank ?? 0) + (r.spent?.sup ?? 0);
+          return renderComparisonCard({
+            tag: `#${idx + 2}`,
+            title: `${r.mainSlot} Main`,
+            subtitle: `vs #1 · Sides: ${r.sideSlots.join(", ")} · Spent ${spentTotal.toLocaleString()}`,
+            score: r.totalScore,
+            baselineScore: best.totalScore,
+            stats: r.stats?.total ?? {},
+            baselineStats,
+            chips: invested,
+            compact: true,
+          });
+        }).join("");
+      }
+
+      // Next optimized breakpoint recommendations per role.
+      const leftoverGrid = document.getElementById("leftover-grid");
+      leftoverGrid.innerHTML = roleMeta.map((rm) => {
+        const info = best.leftoverAdvice[rm.key];
+        if (!info || info.budget <= 0) {
+          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No budget entered</div></div>`;
+        }
+        if (!info.bestTarget) {
+          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No further upgrades available with the active ${rm.label} pets.</div></div>`;
+        }
+        const target = info.bestTarget;
+        const p = target.primary ?? target;
+        const followUps = (info.steps ?? []).slice(1);
+        const fitLine = info.bestFit
+          ? `<div style="margin-top:6px;font-size:12px;">Affordable now: <strong class="pet-${info.bestFit.quality}">${info.bestFit.petName} P${info.bestFit.fromPage}→P${info.bestFit.toPage}</strong> (${info.bestFit.deltaCost.toLocaleString()})</div>`
+          : "";
+        return `
+          <div class="role-box">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong>${rm.label}</strong>
+              <span class="muted">Leftover: ${info.leftover.toLocaleString()} / ${info.budget.toLocaleString()}</span>
+            </div>
+            <div class="step-primary">
+              <div class="step-main">
+                <span class="muted">Next optimized step:</span>
+                <strong class="pet-${p?.quality}">${p?.petName ?? target.petName}</strong>
+                <span>P${p?.fromPage ?? target.fromPage} <span class="arrow">→</span> P${p?.toPage ?? target.toPage}</span>
+                <span class="gain-chip">+${formatScore(target.gain)} pts</span>
+              </div>
+              <div class="step-need">
+                Need <strong>+${target.shortfall.toLocaleString()}</strong> more base units · new spend ${target.spent.toLocaleString()} / ${target.budget.toLocaleString()} (leftover ${target.leftover.toLocaleString()})
+              </div>
+              ${renderSwapChips(target.moves ?? [], p)}
+            </div>
+            ${followUps.length ? `
+              <div class="steps-followups">
+                <div class="sf-title muted">Following steps as you gain more (total extra needed)</div>
+                ${followUps.map(renderStepRow).join("")}
+              </div>
+            ` : ""}
+            ${fitLine}
+          </div>
+        `;
+      }).join("");
+
+      // Insights comparison cards: alternative raw values + diffs from #1 only.
+      const cards = generateDeterministicInsights({
+        best,
+        pets: activePets,
+        trees: PET_TREES,
+        budgets,
+        weights,
+      });
+      document.getElementById("insights-grid").innerHTML = cards.map((c) => {
+        const alt = c.alternative;
+        const spentDiff = alt.spent - c.baseline.spent;
+        const spentText = spentDiff === 0
+          ? `same as #1`
+          : `${spentDiff > 0 ? "+" : "−"}${Math.abs(spentDiff).toLocaleString()} vs #1`;
+        return renderComparisonCard({
+          tag: c.role,
+          title: alt.label,
+          subtitle: `vs #1 · Spent ${alt.spent.toLocaleString()} (${spentText})`,
+          description: c.description,
+          score: alt.score,
+          baselineScore: c.baseline.score,
+          stats: alt.stats ?? {},
+          baselineStats: c.baseline.stats ?? {},
+          chips: (alt.chips ?? []).map((x) => `<span class="chip">${x}</span>`).join(""),
+        });
+      }).join("");
+
+      status.textContent = `Done (${activePets.length} active pets)`;
+    });
+  </script>
+</body>
+</html>

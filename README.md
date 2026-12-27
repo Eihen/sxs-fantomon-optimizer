@@ -1,0 +1,28 @@
+# Sword x Staff — Fantomon Synchro & Aptitude Optimizer
+
+Static ES-module calculator (no backend required, no build step). Serve over HTTP (e.g. `npx serve .` or `python -m http.server 8080`), then open `http://localhost:8080/`.
+
+## Highlights
+- Top 3-column responsive flex roster (DPS, Tank, Support) using rarity-colored names and all 19 Fantomons from `/pets`.
+- Corrected stat formula: flat stats (`HP / ATK / DEF / SPD`) use `(slot + synchro) × (Base₀ + flatMult × flat_table) × (1 + pctMult × pct_table)`, with separate flat (`0.83 / 0.92 / 1.0`) and percent (`1.0 / 1.1 / 1.2`) quality multipliers for Epic / Legendary / Mythic.
+- Manually verified level-181 base stats per rarity (a generic formula with stable values for all levels could not be verified), observed at 50% inheritance (0 synchro, 50% slot) and doubled to the full 100% baseline: Epic `105.6k HP / 21k ATK / 21k DEF / 16.92k SPD`, Legendary `158.6k / 31.6k / 31.6k / 25.2k`, Mythic `210k / 42.2k / 42.2k / 33.8k`. An in-UI disclaimer documents the level, verified 50% values, reasoning, and that they will be refined as more data is collected.
+- Stat priority presets plus an Advanced reorderable priority list across all tree stats:
+  - **DPS:** DMG Boost > Crit Rate > Accuracy > ATK > SPD > DMG Reduction > DEF > HP > Block Rate
+  - **Tank:** Block Rate > DMG Reduction > DEF > HP > SPD > DMG Boost > ATK > Crit Rate > Accuracy (flagged in the UI as a placeholder guess; better suggestions welcome)
+- Hero #1 card showing every invested Fantomon (`P1+`) per role, budget bars, and per-role inherited stat breakdowns.
+- Runner-ups `#2–#5` shown under `#1` as compact comparison cards: raw score & inherited stats plus colored diffs vs `#1`.
+- Next optimized breakpoints per role: the exact allocation step the role DP switches to as budget grows, with the shortfall needed and the following steps (including any page swaps).
+- Side-by-side insight cards (shared comparison component) showing each alternative's raw score & stats and its diff from `#1`: full-budget greedy spread, capped-leader DP, and naive synchro slot ordering.
+- Role DP results are memoized by role-local slot shares, and each bucket keeps a Pareto frontier so cheaper states are not dropped.
+- Second page `check-my-math.html` (linked from the main page) documents formulas, stable constant identifiers, catalog/tree value tables, reference sources, and in-game verified base values.
+
+## GitHub Pages
+
+This site is ready to host directly from the repository root:
+
+1. Push the repository contents to GitHub (default branch `main`).
+2. In the repository, open **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, then select `main` and `/ (root)`.
+4. Open `https://<username>.github.io/<repository>/`.
+
+No build command, environment variables, or server is needed. All imports and links are relative, so the site works from a repository subpath. `.nojekyll` is included to bypass Jekyll processing.
