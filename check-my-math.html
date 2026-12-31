@@ -190,8 +190,44 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
     </section>
 
     <section class="card">
+      <h2>Aptitude Material Cost Tables</h2>
+      <p class="muted">
+        Material tiers: <code>blue</code> (<code>MATERIAL_UNITS.blue = 1</code>),
+        <code>purple</code> (<code>MATERIAL_UNITS.purple = 4</code>),
+        <code>orange</code> (<code>MATERIAL_UNITS.orange = 16</code>).
+        Each page's template is <code>PAGE_COST_TEMPLATES[templatePage]</code>, attached to matching <code>PET_TREES[role][i]</code> pages as
+        <code>.templatePage</code>, <code>.cost</code>, <code>.nodeCount</code>, <code>.materials</code>, and <code>.nodeLevelCosts</code>.
+      </p>
+      <h3>Full page costs</h3>
+      <div id="page-cost-table" class="table-scroll"></div>
+      <h3>Node level costs (1 node has 10 levels)</h3>
+      <p class="muted">
+        Each cell lists incremental <code>blue / purple / orange</code> material counts for one node's level.
+        The base-unit cost is <code>PAGE_COST_TEMPLATES[p].nodeLevelCosts[level - 1].cost</code>.
+        A node raised to partial level <code>L</code> pays for levels <code>1..L</code>;
+        <code>getNodeCumulativeMaterials(page, L)</code> sums those entries, while
+        <code>getNodeFullMaterials(page)</code> sums all 10 levels.
+      </p>
+      <div id="node-level-cost-table" class="table-scroll"></div>
+      <h3>Progression cost model (<code>progression.js</code>)</h3>
+      <p class="muted">
+        Per-pet progress is <code>{ completedPages, fullNodes, partialNodes }</code>, where
+        <code>fullNodes</code> are Lv 10 nodes on the next page and each <code>partialNodes[i]</code> is a level 1–9.
+        <code>normalizePetProgress(rolePages, progress)</code> clamps values to the next page's <code>.nodeCount</code>
+        and rolls a fully maxed page into <code>completedPages</code>.
+        <code>computePetProgressCost(rolePages, progress)</code> sums completed page <code>.materials</code>,
+        full nodes, and partial node cumulative materials.
+        <code>computeProgressByRole(catalog, trees, progressByPet)</code> aggregates spent materials per role;
+        total role budget = bag leftover + progress cost, optimized by base units only.
+      </p>
+    </section>
+
+    <section class="card">
       <h2>Ability Tree Value Tables (Mythic Base)</h2>
-      <p class="muted">Per-page grants for each role tree before quality multipliers. Each row is <code>PET_TREES[role][i]</code> (0-based index); column headers show the field identifiers. Pages <code>TREE_REPEAT_START_PAGE</code>–<code>MAX_APTITUDE_PAGES</code> (12–30) repeat <code>TREE_REPEAT_PAGES</code> (pages 8, 9, 10) in cost and stats.</p>
+      <p class="muted">
+        Per-page grants for each role tree before quality multipliers. Each row is <code>PET_TREES[role][i]</code> (0-based index); column headers show the field identifiers.
+        Pages <code>TREE_REPEAT_START_PAGE</code>–<code>MAX_APTITUDE_PAGES</code> (12–30) follow <code>TREE_REPEAT_TEMPLATE_PAGES = [9, 10, 8]</code> in cost and stats.
+      </p>
       <div id="tree-details"></div>
     </section>
   </div>
@@ -231,6 +267,10 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
       TREE_REPEAT_PAGES,
       TREE_REPEAT_START_PAGE,
     } from "./petTrees.js";
+    import {
+      PAGE_COST_TEMPLATES,
+      TREE_REPEAT_TEMPLATE_PAGES,
+    } from "./materialCosts.js";
     import { computePetStats, getQualityMults } from "./scoring.js";
 
     const qualityMeta = [
@@ -486,6 +526,7 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
       ["MATERIAL_UNITS.orange", String(MATERIAL_UNITS.orange), "Orange = 16 blue"],
       ["MAX_APTITUDE_PAGES", String(MAX_APTITUDE_PAGES), "Pages 12–30 repeat pages 8, 9, 10"],
       ["TREE_REPEAT_START_PAGE", String(TREE_REPEAT_START_PAGE), "First repeated page"],
+      ["TREE_REPEAT_TEMPLATE_PAGES", `[${TREE_REPEAT_TEMPLATE_PAGES.join(", ")}]`, "Template page cycle for pages 12–30"],
       ...TREE_REPEAT_PAGES.map((t, i) => [
         `TREE_REPEAT_PAGES[${i}]`,
         `{ page: ${t.page}, cost: ${num(t.cost)} }`,
@@ -498,14 +539,14 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
       ...roleOrder.map((role) => [
         `DEFAULT_MATERIALS.${role}`,
         `blue ${num(DEFAULT_MATERIALS[role].blue)} · purple ${num(DEFAULT_MATERIALS[role].purple)} · orange ${num(DEFAULT_MATERIALS[role].orange)}`,
-        `${roleNames[role]} default UI material counts`,
+        `${roleNames[role]} default UI bag material counts`,
       ]),
       ...roleOrder.map((role) => [
         `DEFAULT_BUDGETS.${role}`,
         num(DEFAULT_BUDGETS[role]),
         `materialsToBudget(DEFAULT_MATERIALS.${role})`,
       ]),
-      ["STORAGE_KEY", JSON.stringify(STORAGE_KEY), "Roster, synchro, materials, priority"],
+      ["STORAGE_KEY", JSON.stringify(STORAGE_KEY), "Roster, synchro, bag materials, progression, priority"],
       ["STAT_KEYS", STAT_KEYS.join(", "), "All weighted stat keys"],
       ["FLAT_STAT_KEYS", FLAT_STAT_KEYS.join(", "), "Flat stat keys"],
       ["PCT_STAT_KEYS", PCT_STAT_KEYS.join(", "), "Percentage stat keys"],
@@ -567,6 +608,76 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
       </table>
     `;
 
+    // Aptitude material cost tables
+    const pagesByTemplate = {};
+    for (const pageData of PET_TREES.dps) {
+      const templatePage = pageData.templatePage;
+      (pagesByTemplate[templatePage] ||= []).push(pageData.page);
+    }
+    const pageCostRows = Object.values(PAGE_COST_TEMPLATES).map((spec) => {
+      const pages = pagesByTemplate[spec.templatePage] ?? [];
+      const pageLabel = pages.length > 1 ? `Pages ${pages.join(", ")}` : `Page ${pages[0]}`;
+      return `
+        <tr>
+          <td><code>PAGE_COST_TEMPLATES[${spec.templatePage}]</code></td>
+          <td>${pageLabel}</td>
+          <td class="num">${spec.nodeCount}</td>
+          <td class="num">${num(spec.materials.blue)}</td>
+          <td class="num">${num(spec.materials.purple)}</td>
+          <td class="num">${num(spec.materials.orange)}</td>
+          <td class="num">${num(spec.cost)}</td>
+        </tr>
+      `;
+    }).join("");
+    document.getElementById("page-cost-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Identifier</th>
+            <th>Pages using template</th>
+            <th class="num">.nodeCount</th>
+            <th class="num">.materials.blue<br>Blue</th>
+            <th class="num">.materials.purple<br>Purple</th>
+            <th class="num">.materials.orange<br>Orange</th>
+            <th class="num">.cost<br>base units</th>
+          </tr>
+        </thead>
+        <tbody>${pageCostRows}</tbody>
+      </table>
+    `;
+
+    const costTemplateSpecs = Object.values(PAGE_COST_TEMPLATES);
+    const nodeLevelRows = Array.from({ length: 10 }, (_, idx) => {
+      const cells = costTemplateSpecs.map((spec) => {
+        const lvl = spec.nodeLevelCosts[idx];
+        const parts = [];
+        if (lvl.blue) parts.push(`${lvl.blue} blue`);
+        if (lvl.purple) parts.push(`${lvl.purple} purple`);
+        if (lvl.orange) parts.push(`${lvl.orange} orange`);
+        return `<td class="num">${parts.join(" · ") || "—"}<br><span class="muted">cost ${num(lvl.cost)}</span></td>`;
+      }).join("");
+      return `
+        <tr>
+          <td><code>PAGE_COST_TEMPLATES[p].nodeLevelCosts[${idx}]</code><br>Lv ${idx + 1}</td>
+          ${cells}
+        </tr>
+      `;
+    }).join("");
+    const nodeLevelHeaders = costTemplateSpecs
+      .map((spec) => `<th class="num">Template ${spec.templatePage}</th>`)
+      .join("");
+    document.getElementById("node-level-cost-table").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Level / identifier</th>
+            ${nodeLevelHeaders}
+          </tr>
+        </thead>
+        <tbody>${nodeLevelRows}</tbody>
+      </table>
+    `;
+
     // Tree tables
     const roleLabels = { dps: "DPS", tank: "Tank", sup: "Support" };
     const treeHtml = ["dps", "tank", "sup"].map((role) => {
@@ -575,7 +686,12 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
         <tr>
           <td><code>PET_TREES.${role}[${idx}]</code></td>
           <td class="num">P${p.page}</td>
+          <td class="num">P${p.templatePage}</td>
+          <td class="num">${p.nodeCount}</td>
           <td class="num">${num(p.cost)}</td>
+          <td class="num">${num(p.materials.blue)}</td>
+          <td class="num">${num(p.materials.purple)}</td>
+          <td class="num">${num(p.materials.orange)}</td>
           <td class="num">${num(p.hp)}</td>
           <td class="num">${num(p.atk)}</td>
           <td class="num">${num(p.def)}</td>
@@ -600,7 +716,12 @@ weight[k] = WEIGHT_COEFFICIENTS[k].scale
                 <tr>
                   <th>Identifier</th>
                   <th class="num">.page</th>
+                  <th class="num">.templatePage</th>
+                  <th class="num">.nodeCount</th>
                   <th class="num">.cost</th>
+                  <th class="num">.materials.blue</th>
+                  <th class="num">.materials.purple</th>
+                  <th class="num">.materials.orange</th>
                   <th class="num">.hp</th>
                   <th class="num">.atk</th>
                   <th class="num">.def</th>

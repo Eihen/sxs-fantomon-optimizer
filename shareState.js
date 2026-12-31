@@ -2,21 +2,28 @@
  * Compact, URL-safe codec for calculator settings.
  *
  * Layout (varints, base64url-encoded):
- *   version, flags
+ *   version, flags (bits 0-2 feature flags, bits 3-4 preset, bit 5 progress)
  *   [enabled bitmask]            if flags bit 0
  *   [changed-synchro bitmask + changed values] if flags bit 1
  *   [changed-materials bitmask + changed values] if flags bit 2
+ *   [progress entries]           if flags bit 5
  *   [priority permutation rank]  if preset code is custom
  *
- * Defaults (all pets enabled, catalog synchro, default materials, DPS priority)
- * are omitted so the common link stays very short.
+ * Defaults (all pets enabled, catalog synchro, default materials, zero
+ * progress, DPS priority) are omitted so the common link stays very short.
  */
 import {
   DEFAULT_MATERIALS,
   FANTOMON_CATALOG,
+  MAX_APTITUDE_PAGES,
   STAT_KEYS,
   WEIGHT_PRESETS,
 } from "./fantomonLibrary.js";
+import { PET_TREES } from "./petTrees.js";
+import {
+  createEmptyProgress,
+  normalizePetProgress,
+} from "./progression.js";
 
 export const SHARE_PARAM = "s";
 export const SHARE_VERSION = 1;
@@ -237,6 +244,23 @@ export function encodeShareState(state) {
   }
   const materialsCustom = materialsMask !== 0;
 
+  const progressEntries = [];
+  for (let i = 0; i < PET_COUNT; i++) {
+    const pet = FANTOMON_CATALOG[i];
+    const progress = normalizePetProgress(
+      PET_TREES[pet.role] ?? [],
+      state.progress?.[pet.id]
+    );
+    if (
+      progress.completedPages > 0 ||
+      progress.fullNodes > 0 ||
+      progress.partialNodes.length > 0
+    ) {
+      progressEntries.push({ petIndex: i, ...progress });
+    }
+  }
+  const progressCustom = progressEntries.length > 0;
+
   const priority = resolvePriority(state);
   const presetCode = resolvePresetCode(state, priority);
 
@@ -244,7 +268,8 @@ export function encodeShareState(state) {
     (enabledCustom ? 1 : 0) |
     (synchroCustom ? 2 : 0) |
     (materialsCustom ? 4 : 0) |
-    (presetCode << 3);
+    (presetCode << 3) |
+    (progressCustom ? 32 : 0);
   writeVarint(bytes, flags);
 
   if (enabledCustom) writeVarint(bytes, enabledMask);
@@ -255,6 +280,16 @@ export function encodeShareState(state) {
   if (materialsCustom) {
     writeVarint(bytes, materialsMask);
     for (const value of materialValues) writeVarint(bytes, zigzagEncode(value));
+  }
+  if (progressCustom) {
+    writeVarint(bytes, progressEntries.length);
+    for (const entry of progressEntries) {
+      writeVarint(bytes, entry.petIndex);
+      writeVarint(bytes, entry.completedPages);
+      writeVarint(bytes, entry.fullNodes);
+      writeVarint(bytes, entry.partialNodes.length);
+      for (const level of entry.partialNodes) writeVarint(bytes, level);
+    }
   }
   if (presetCode === PRESET_CODES.custom) {
     writeVarint(bytes, encodePermutation(priority, STAT_KEYS));
@@ -270,7 +305,7 @@ export function decodeShareState(encoded) {
   if (version !== SHARE_VERSION) throw new Error("Unsupported share link version");
 
   const flags = readVarint(bytes, cursor);
-  if (flags > 0x1f) throw new Error("Invalid share flags");
+  if (flags > 0x3f) throw new Error("Invalid share flags");
   const presetCode = (flags >> 3) & 0x03;
   if (presetCode >= CODE_PRESETS.length) throw new Error("Invalid share preset");
 
@@ -308,6 +343,43 @@ export function decodeShareState(encoded) {
     }
   }
 
+  const progress = Object.fromEntries(
+    FANTOMON_CATALOG.map((pet) => [pet.id, createEmptyProgress()])
+  );
+  if (flags & 32) {
+    const count = readVarint(bytes, cursor);
+    if (count > PET_COUNT) throw new Error("Invalid progress count");
+    let lastIndex = -1;
+    for (let n = 0; n < count; n++) {
+      const petIndex = readVarint(bytes, cursor);
+      if (petIndex >= PET_COUNT || petIndex <= lastIndex) {
+        throw new Error("Invalid progress pet index");
+      }
+      lastIndex = petIndex;
+      const completedPages = readVarint(bytes, cursor);
+      const fullNodes = readVarint(bytes, cursor);
+      const partialCount = readVarint(bytes, cursor);
+      if (
+        completedPages > MAX_APTITUDE_PAGES ||
+        fullNodes > 34 ||
+        partialCount > 34
+      ) {
+        throw new Error("Invalid progress values");
+      }
+      const partialNodes = [];
+      for (let i = 0; i < partialCount; i++) {
+        const level = readVarint(bytes, cursor);
+        if (level < 1 || level > 9) throw new Error("Invalid partial node level");
+        partialNodes.push(level);
+      }
+      const pet = FANTOMON_CATALOG[petIndex];
+      progress[pet.id] = normalizePetProgress(
+        PET_TREES[pet.role] ?? [],
+        { completedPages, fullNodes, partialNodes }
+      );
+    }
+  }
+
   const preset = CODE_PRESETS[presetCode];
   const priority = presetCode === PRESET_CODES.custom
     ? decodePermutation(readVarint(bytes, cursor), STAT_KEYS)
@@ -319,6 +391,7 @@ export function decodeShareState(encoded) {
     enabled: PET_IDS.filter((id) => enabled.has(id)),
     synchro,
     materials,
+    progress,
     preset,
     priority,
   };

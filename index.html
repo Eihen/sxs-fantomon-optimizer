@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sword x Staff — Fantomon Synchro & Aptitude Optimizer</title>
+  <script data-goatcounter="https://eihen.goatcounter.com/count"
+          async src="https://gc.zgo.at/count.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -27,24 +29,44 @@
 
     /* Top flex tables for Fantomon roster (3 side-by-side, natural wrap) */
     .roster-flex { display: flex; flex-wrap: wrap; gap: 12px; }
-    .roster-col { flex: 1 1 320px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .roster-col { flex: 1 1 380px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: middle; }
     .pet-epic { color: #c084fc; font-weight: 600; }
     .pet-legendary { color: #fb923c; font-weight: 600; }
     .pet-mythic { color: #facc15; font-weight: 600; }
     tr.pet-disabled td { opacity: 0.45; }
     input[type="number"] { width: 76px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+    select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
     input[type="checkbox"] { cursor: pointer; }
+    .progress-chip { padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .progress-chip.active { outline: 2px solid var(--accent); }
+    .progress-editor-row td { background: rgba(15, 23, 42, 0.65); padding: 10px 12px; }
+    .progress-editor { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    .editor-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .editor-grid label, .progress-editor label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 11px; }
+    .progress-editor label span { color: var(--text); }
+    .editor-section { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .partial-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto; padding: 2px 0; }
+    .partial-row { display: flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px 5px; }
+    .partial-row label { flex-direction: row; align-items: center; gap: 4px; }
+    .small-btn { padding: 2px 8px; font-size: 11px; border-radius: 6px; }
 
     /* Controls strip */
     .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
     .mat-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 8px; align-items: center; margin-bottom: 6px; }
+    .mat-header { margin-bottom: 4px; font-size: 11px; }
+    .mat-role { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(51, 65, 85, 0.55); }
+    .mat-role:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .mat-summary { margin-top: 2px; margin-left: 72px; font-size: 11px; line-height: 1.45; }
+    .mat-summary .mat-total { color: var(--text); }
     .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     button { background: var(--accent); color: #0b1120; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
     button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
     button.active { outline: 2px solid var(--accent); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .section-head h2 { margin-bottom: 4px; }
 
     .priority-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .prio-item { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 8px; font-size: 12px; }
@@ -165,7 +187,8 @@
     <!-- Controls: Materials + Stat Priority Presets / Advanced -->
     <section class="controls-grid">
       <div class="card">
-        <h2>Materials (Base Units = Blue + 4×Purple + 16×Orange)</h2>
+        <h2>Materials &amp; Bag (Base Units = Blue + 4×Purple + 16×Orange)</h2>
+        <div class="muted" style="margin-bottom:8px;">Enter leftover materials in your bag. Materials invested in each Fantomon's recorded progress are added automatically to its role's total budget.</div>
         <div id="materials-form"></div>
         <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <button id="run-btn" type="button">Calculate</button>
@@ -212,10 +235,24 @@
       </div>
     </section>
 
+    <!-- Current setup comparison -->
+    <section id="current-setup-card" class="card">
+      <h2>My Current Setup vs #1</h2>
+      <div id="current-setup-content" class="muted">Run Calculate to compare your recorded progression with the optimized setup.</div>
+    </section>
+
     <!-- Leftover material recommendations -->
     <section class="card">
-      <h2>Next Optimized Breakpoints (Leftover Materials)</h2>
-      <div class="muted" style="margin-bottom:10px;">Each step is the next allocation the optimizer switches to as you gain materials — re-solved with #1's slots held fixed, including any page swaps needed.</div>
+      <div class="section-head">
+        <div>
+          <h2>Next Optimized Breakpoints (Leftover Materials)</h2>
+          <div id="breakpoint-desc" class="muted"></div>
+        </div>
+        <div class="preset-row" style="margin-bottom:0;">
+          <button id="tips-best" type="button" class="secondary active">Tips for #1</button>
+          <button id="tips-current" type="button" class="secondary">Tips for my current setup</button>
+        </div>
+      </div>
       <div id="leftover-grid" class="leftover-grid"></div>
     </section>
 
@@ -231,6 +268,7 @@
     import {
       DEFAULT_MATERIALS,
       FANTOMON_CATALOG,
+      MAX_APTITUDE_PAGES,
       SCORE_EPSILON,
       STAT_KEYS,
       STAT_LABELS,
@@ -242,7 +280,17 @@
     import { PET_TREES } from "./petTrees.js";
     import { optimizeFantomonSetup } from "./optimizer.js";
     import { generateDeterministicInsights } from "./insights.js";
-    import { buildShareUrl, decodeShareState, readShareParam } from "./shareState.js";
+    import { buildShareUrl, decodeShareState, encodeShareState, readShareParam } from "./shareState.js";
+    import {
+      computePetProgressCost,
+      computeProgressByRole,
+      createEmptyProgress,
+      getInProgressPageCost,
+      normalizePetProgress,
+      normalizeProgressMap,
+    } from "./progression.js";
+    import { buildPageChangeMoves, evaluateFixedSetup } from "./currentSetup.js";
+    import { computeBreakpointRecommendations } from "./breakpoints.js";
 
     function debounce(fn, delay = 250) {
       let timer = null;
@@ -252,11 +300,39 @@
       };
     }
 
+    // GoatCounter loads async; queue events briefly until count.js is ready.
+    function trackGoat(vars) {
+      let tries = 0;
+      const send = () => {
+        if (typeof window.goatcounter?.count === "function") {
+          try {
+            window.goatcounter.count(vars);
+          } catch (_) {}
+          return;
+        }
+        if (tries++ < 30) setTimeout(send, 100);
+      };
+      send();
+    }
+
+    function currentSetupCode() {
+      try {
+        return encodeShareState(state);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    let lastLoggedSetupCode = null;
+
     const state = {
       enabled: new Set(FANTOMON_CATALOG.map((p) => p.id)),
       synchro: Object.fromEntries(FANTOMON_CATALOG.map((p) => [p.id, p.synchroBonusPct])),
       materials: Object.fromEntries(
         Object.entries(DEFAULT_MATERIALS).map(([role, materials]) => [role, { ...materials }])
+      ),
+      progress: Object.fromEntries(
+        FANTOMON_CATALOG.map((p) => [p.id, createEmptyProgress()])
       ),
       preset: "dps",
       priority: [...WEIGHT_PRESETS.dps.priority],
@@ -272,6 +348,7 @@
         state.enabled = new Set(shared.enabled);
         state.synchro = { ...shared.synchro };
         state.materials = shared.materials;
+        state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, shared.progress);
         state.preset = shared.preset;
         state.priority = [...shared.priority];
         loadedFromShare = true;
@@ -287,6 +364,9 @@
         if (Array.isArray(saved?.enabled)) state.enabled = new Set(saved.enabled);
         if (saved?.synchro) state.synchro = { ...state.synchro, ...saved.synchro };
         if (saved?.materials) state.materials = { ...state.materials, ...saved.materials };
+        if (saved?.progress) {
+          state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, saved.progress);
+        }
         if (saved?.preset && (WEIGHT_PRESETS[saved.preset] || saved.preset === "custom")) {
           state.preset = saved.preset;
         }
@@ -297,12 +377,26 @@
       } catch (_) {}
     }
 
+    state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, state.progress);
+
+    if (loadedFromShare) {
+      const sharedCode = currentSetupCode();
+      if (sharedCode) {
+        trackGoat({
+          path: `/share/${sharedCode}`,
+          title: "Shared setup opened",
+          event: true,
+        });
+      }
+    }
+
     const saveState = debounce(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           enabled: [...state.enabled],
           synchro: state.synchro,
           materials: state.materials,
+          progress: state.progress,
           preset: state.preset,
           priority: state.priority,
           advancedOpen: state.advancedOpen,
@@ -316,6 +410,42 @@
       { key: "tank", label: "Tank" },
       { key: "sup", label: "Support" },
     ];
+    const PET_BY_ID = new Map(FANTOMON_CATALOG.map((p) => [p.id, p]));
+    let openProgressPetId = null;
+
+    function rolePagesFor(pet) {
+      return PET_TREES[pet.role] ?? [];
+    }
+
+    function getNormalizedPetProgress(petId) {
+      const pet = PET_BY_ID.get(petId);
+      const normalized = normalizePetProgress(rolePagesFor(pet), state.progress[petId]);
+      state.progress[petId] = normalized;
+      return normalized;
+    }
+
+    function progressChipText(progress) {
+      const parts = [`P${progress.completedPages}`];
+      if (progress.completedPages < MAX_APTITUDE_PAGES) {
+        if (progress.fullNodes > 0) parts.push(`${progress.fullNodes} full`);
+        if (progress.partialNodes.length > 0) {
+          parts.push(`${progress.partialNodes.length} partial`);
+        }
+      }
+      return parts.join(" · ");
+    }
+
+    function progressChipTitle(progress, pages) {
+      if (progress.completedPages >= MAX_APTITUDE_PAGES) {
+        return "All pages complete";
+      }
+      const page = pages[progress.completedPages];
+      return `Completed pages: ${progress.completedPages}; page ${progress.completedPages + 1}: ${progress.fullNodes} full nodes (Lv 10), ${progress.partialNodes.length} partial nodes (${page?.nodeCount ?? 0} total nodes)`;
+    }
+
+    function formatMaterialBreakdown(materials) {
+      return `Blue ${materials.blue.toLocaleString()} · Purple ${materials.purple.toLocaleString()} · Orange ${materials.orange.toLocaleString()}`;
+    }
 
     for (const rm of roleMeta) {
       const col = document.createElement("div");
@@ -324,6 +454,8 @@
         .filter((p) => p.role === rm.key)
         .map((p) => {
           const checked = state.enabled.has(p.id);
+          const progress = getNormalizedPetProgress(p.id);
+          const pages = rolePagesFor(p);
           return `
             <tr class="${checked ? "" : "pet-disabled"}">
               <td style="width:28px;">
@@ -333,6 +465,12 @@
               <td style="text-align:right;">
                 <input type="number" step="0.1" data-synchro="${p.id}" value="${state.synchro[p.id]}">
               </td>
+              <td style="text-align:right;">
+                <button type="button" class="progress-chip secondary" data-progress-toggle="${p.id}" title="${progressChipTitle(progress, pages)}">${progressChipText(progress)}</button>
+              </td>
+            </tr>
+            <tr class="progress-editor-row" data-progress-row="${p.id}" style="display:none;">
+              <td colspan="4"></td>
             </tr>
           `;
         }).join("");
@@ -344,6 +482,7 @@
               <th></th>
               <th>Fantomon</th>
               <th style="text-align:right;">Synchro %</th>
+              <th style="text-align:right;">Progress</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -352,18 +491,143 @@
       rosterFlex.appendChild(col);
     }
 
-    const matForm = document.getElementById("materials-form");
-    for (const rm of roleMeta) {
-      const m = state.materials[rm.key];
-      const div = document.createElement("div");
-      div.className = "mat-row";
-      div.innerHTML = `
-        <strong>${rm.label}</strong>
-        <input type="number" data-role="${rm.key}" data-tier="blue" value="${m.blue}" title="Blue">
-        <input type="number" data-role="${rm.key}" data-tier="purple" value="${m.purple}" title="Purple (×4)">
-        <input type="number" data-role="${rm.key}" data-tier="orange" value="${m.orange}" title="Orange (×16)">
+    function closeProgressEditors() {
+      rosterFlex.querySelectorAll("[data-progress-row]").forEach((row) => {
+        row.style.display = "none";
+        row.querySelector("td").innerHTML = "";
+      });
+      rosterFlex.querySelectorAll("[data-progress-toggle]").forEach((btn) => {
+        btn.classList.remove("active");
+      });
+    }
+
+    function renderProgressEditor(petId) {
+      const row = rosterFlex.querySelector(`[data-progress-row="${petId}"]`);
+      if (!row) return;
+      const pet = PET_BY_ID.get(petId);
+      const pages = rolePagesFor(pet);
+      const progress = getNormalizedPetProgress(petId);
+      const totalInfo = computePetProgressCost(pages, progress);
+      const completed = progress.completedPages;
+      const isMax = completed >= MAX_APTITUDE_PAGES;
+
+      let inProgressHtml = "";
+      if (isMax) {
+        inProgressHtml = `<div class="editor-section muted">All ${MAX_APTITUDE_PAGES} pages complete.</div>`;
+      } else {
+        const page = pages[completed];
+        const nodeCount = page.nodeCount;
+        const partialCount = progress.partialNodes.length;
+        const remaining = Math.max(0, nodeCount - progress.fullNodes - partialCount);
+        const pageInfo = getInProgressPageCost(page, progress.fullNodes, progress.partialNodes);
+        const maxFull = Math.max(0, nodeCount - partialCount);
+        const levelOptions = (selected) =>
+          Array.from({ length: 9 }, (_, idx) => idx + 1)
+            .map((level) => `<option value="${level}" ${level === selected ? "selected" : ""}>${level}</option>`)
+            .join("");
+        const partialRows = progress.partialNodes.map((level, idx) => `
+          <div class="partial-row">
+            <label>Lv
+              <select data-progress-level="${petId}" data-partial-index="${idx}">
+                ${levelOptions(level)}
+              </select>
+            </label>
+            <button type="button" class="secondary small-btn" data-remove-partial="${petId}" data-partial-index="${idx}" title="Remove partial node">×</button>
+          </div>
+        `).join("");
+
+        inProgressHtml = `
+          <div class="editor-section">
+            <div class="muted">Page ${completed + 1} in progress · ${nodeCount} nodes · template P${page.templatePage}</div>
+            <div class="editor-grid">
+              <label>Fully maxed nodes (Lv 10)
+                <input type="number" min="0" max="${maxFull}" step="1" data-progress-full="${petId}" value="${progress.fullNodes}">
+              </label>
+            </div>
+            <div class="muted" style="margin-top:4px;">Partial nodes (${partialCount})</div>
+            <div class="partial-list">${partialRows || '<div class="muted">None</div>'}</div>
+            <div>
+              <button type="button" class="secondary small-btn" data-add-partial="${petId}" ${remaining <= 0 ? "disabled" : ""}>+ Add partial node</button>
+            </div>
+            <div class="muted">Untouched nodes: ${remaining} · Current page: ${pageInfo.cost.toLocaleString()} / ${page.cost.toLocaleString()} base units</div>
+          </div>
+        `;
+      }
+
+      row.querySelector("td").innerHTML = `
+        <div class="progress-editor">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong>Progress — <span class="pet-${pet.quality}">${pet.name}</span></strong>
+            <button type="button" class="secondary small-btn" data-progress-close="${petId}">Close</button>
+          </div>
+          <div class="editor-grid">
+            <label>Completed pages
+              <span><input type="number" min="0" max="${MAX_APTITUDE_PAGES}" step="1" data-progress-pages="${petId}" value="${completed}"> / ${MAX_APTITUDE_PAGES}</span>
+            </label>
+          </div>
+          ${inProgressHtml}
+          <div class="muted">Total invested on this Fantomon: ${totalInfo.cost.toLocaleString()} base units (${formatMaterialBreakdown(totalInfo.materials)})</div>
+        </div>
       `;
-      matForm.appendChild(div);
+      row.style.display = "";
+    }
+
+    function updateProgressChip(petId) {
+      const pet = PET_BY_ID.get(petId);
+      const pages = rolePagesFor(pet);
+      const progress = getNormalizedPetProgress(petId);
+      const chip = rosterFlex.querySelector(`button[data-progress-toggle="${petId}"]`);
+      if (!chip) return;
+      chip.textContent = progressChipText(progress);
+      chip.title = progressChipTitle(progress, pages);
+    }
+
+    const matForm = document.getElementById("materials-form");
+    matForm.innerHTML = `
+      <div class="mat-row mat-header">
+        <span></span>
+        <span class="muted">Blue</span>
+        <span class="muted">Purple</span>
+        <span class="muted">Orange</span>
+      </div>
+      ${roleMeta.map((rm) => {
+        const m = state.materials[rm.key];
+        return `
+          <div class="mat-role">
+            <div class="mat-row" style="margin-bottom:2px;">
+              <strong>${rm.label}</strong>
+              <input type="number" min="0" step="1" data-role="${rm.key}" data-tier="blue" value="${m.blue}" title="Blue (1 base unit)" aria-label="${rm.label} blue">
+              <input type="number" min="0" step="1" data-role="${rm.key}" data-tier="purple" value="${m.purple}" title="Purple (4 base units)" aria-label="${rm.label} purple">
+              <input type="number" min="0" step="1" data-role="${rm.key}" data-tier="orange" value="${m.orange}" title="Orange (16 base units)" aria-label="${rm.label} orange">
+            </div>
+            <div class="mat-summary muted" data-mat-summary="${rm.key}"></div>
+          </div>
+        `;
+      }).join("")}
+    `;
+
+    function renderMaterialsSummary() {
+      const progressByRole = computeProgressByRole(FANTOMON_CATALOG, PET_TREES, state.progress);
+      for (const rm of roleMeta) {
+        const el = matForm.querySelector(`[data-mat-summary="${rm.key}"]`);
+        if (!el) continue;
+        const info = progressByRole[rm.key];
+        const bag = {
+          blue: Number(state.materials[rm.key].blue) || 0,
+          purple: Number(state.materials[rm.key].purple) || 0,
+          orange: Number(state.materials[rm.key].orange) || 0,
+        };
+        const total = {
+          blue: bag.blue + info.materials.blue,
+          purple: bag.purple + info.materials.purple,
+          orange: bag.orange + info.materials.orange,
+        };
+        const totalCost = materialsToBudget(total);
+        el.innerHTML = `
+          <div>From progress: ${formatMaterialBreakdown(info.materials)} = ${info.cost.toLocaleString()} units</div>
+          <div class="mat-total">Total budget: ${formatMaterialBreakdown(total)} = <strong>${totalCost.toLocaleString()} base units</strong></div>
+        `;
+      }
     }
 
     const runBtn = document.getElementById("run-btn");
@@ -375,6 +639,20 @@
       status.textContent = count < 4 ? "Select at least 4 Fantomons" : `${count} active pets`;
     }
     updateGuardrail();
+    renderMaterialsSummary();
+
+    function refreshProgressUI(petId) {
+      updateProgressChip(petId);
+      if (openProgressPetId === petId) renderProgressEditor(petId);
+      renderMaterialsSummary();
+    }
+
+    function setPetProgress(petId, nextProgress) {
+      const pet = PET_BY_ID.get(petId);
+      state.progress[petId] = normalizePetProgress(rolePagesFor(pet), nextProgress);
+      saveState();
+      refreshProgressUI(petId);
+    }
 
     rosterFlex.addEventListener("change", (e) => {
       const cb = e.target.closest("input[data-toggle]");
@@ -399,10 +677,105 @@
       saveState();
     });
 
+    rosterFlex.addEventListener("click", (e) => {
+      const toggle = e.target.closest("button[data-progress-toggle]");
+      if (toggle) {
+        const petId = toggle.dataset.progressToggle;
+        if (openProgressPetId === petId) {
+          closeProgressEditors();
+          openProgressPetId = null;
+        } else {
+          closeProgressEditors();
+          openProgressPetId = petId;
+          renderProgressEditor(petId);
+          toggle.classList.add("active");
+        }
+        return;
+      }
+
+      const closeBtn = e.target.closest("button[data-progress-close]");
+      if (closeBtn) {
+        closeProgressEditors();
+        openProgressPetId = null;
+        return;
+      }
+
+      const addBtn = e.target.closest("button[data-add-partial]");
+      if (addBtn) {
+        const petId = addBtn.dataset.addPartial;
+        const pet = PET_BY_ID.get(petId);
+        const pages = rolePagesFor(pet);
+        const progress = getNormalizedPetProgress(petId);
+        if (progress.completedPages >= pages.length) return;
+        const page = pages[progress.completedPages];
+        if (progress.fullNodes + progress.partialNodes.length >= page.nodeCount) return;
+        setPetProgress(petId, {
+          ...progress,
+          partialNodes: [...progress.partialNodes, 1],
+        });
+        return;
+      }
+
+      const removeBtn = e.target.closest("button[data-remove-partial]");
+      if (removeBtn) {
+        const petId = removeBtn.dataset.removePartial;
+        const idx = Number(removeBtn.dataset.partialIndex);
+        const progress = getNormalizedPetProgress(petId);
+        const partialNodes = progress.partialNodes.filter((_, i) => i !== idx);
+        setPetProgress(petId, { ...progress, partialNodes });
+      }
+    });
+
+    rosterFlex.addEventListener("change", (e) => {
+      const pagesInput = e.target.closest("input[data-progress-pages]");
+      if (pagesInput) {
+        const petId = pagesInput.dataset.progressPages;
+        const progress = getNormalizedPetProgress(petId);
+        setPetProgress(petId, {
+          ...progress,
+          completedPages: Number(pagesInput.value) || 0,
+        });
+        return;
+      }
+
+      const fullInput = e.target.closest("input[data-progress-full]");
+      if (fullInput) {
+        const petId = fullInput.dataset.progressFull;
+        const progress = getNormalizedPetProgress(petId);
+        setPetProgress(petId, {
+          ...progress,
+          fullNodes: Number(fullInput.value) || 0,
+        });
+        return;
+      }
+
+      const levelSelect = e.target.closest("select[data-progress-level]");
+      if (levelSelect) {
+        const petId = levelSelect.dataset.progressLevel;
+        const idx = Number(levelSelect.dataset.partialIndex);
+        const progress = getNormalizedPetProgress(petId);
+        if (idx < 0 || idx >= progress.partialNodes.length) return;
+        const partialNodes = [...progress.partialNodes];
+        const level = Number(levelSelect.value) || 1;
+        if (level >= 10) {
+          partialNodes.splice(idx, 1);
+          setPetProgress(petId, {
+            ...progress,
+            fullNodes: progress.fullNodes + 1,
+            partialNodes,
+          });
+        } else {
+          partialNodes[idx] = level;
+          setPetProgress(petId, { ...progress, partialNodes });
+        }
+      }
+    });
+
     matForm.addEventListener("input", (e) => {
       const inp = e.target.closest("input[data-role]");
       if (!inp) return;
       state.materials[inp.dataset.role][inp.dataset.tier] = Number(inp.value) || 0;
+      renderMaterialsSummary();
       saveState();
     });
 
@@ -500,9 +873,14 @@
       shareFeedback.textContent = copied
         ? "Share link copied. Opening it uses these settings and ignores saved localStorage settings."
         : "Share link ready below — copy it manually.";
+      trackGoat({
+        path: "/event/copy-share-link",
+        title: copied ? "Share link copied" : "Share link created",
+        event: true,
+      });
     });
 
-    function toBudget(role) {
+    function toBagBudget(role) {
       return materialsToBudget(state.materials[role]);
     }
 
@@ -615,16 +993,142 @@
       const swapText = swaps.length
         ? ` <span class="muted">(${swaps.map((m) => `${m.direction === "up" ? "▲" : "▼"} ${m.petName} P${m.fromPage}→P${m.toPage}`).join(", ")})</span>`
         : "";
+      const needText = step.shortfall > 0 ? `+${step.shortfall.toLocaleString()}` : "Now";
       return `
         <div class="step-row">
           <div>
-            <span class="need">+${step.shortfall.toLocaleString()}</span> total ·
+            <span class="need">${needText}</span> ${step.shortfall > 0 ? "total" : ""} ·
             <strong class="pet-${p?.quality}">${p?.petName ?? "Reallocation"}</strong> P${p?.fromPage ?? 0}→P${p?.toPage ?? 0}${swapText}
           </div>
           <span class="gain">+${formatScore(step.gain)}</span>
         </div>
       `;
     }
+
+    const leftoverGrid = document.getElementById("leftover-grid");
+    const tipsBestBtn = document.getElementById("tips-best");
+    const tipsCurrentBtn = document.getElementById("tips-current");
+    const breakpointDesc = document.getElementById("breakpoint-desc");
+    let lastRun = null;
+    let breakpointView = "best";
+
+    function renderBreakpointToggle() {
+      tipsBestBtn.classList.toggle("active", breakpointView === "best");
+      tipsCurrentBtn.classList.toggle("active", breakpointView === "current");
+      breakpointDesc.textContent = breakpointView === "current"
+        ? "Each step is the next allocation the optimizer switches to as you gain materials — starting from your current completed pages with your current setup's best slots held fixed. Partial node progress counts toward materials but is not modeled as page stats."
+        : "Each step is the next allocation the optimizer switches to as you gain materials — re-solved with #1's slots held fixed, including any page swaps needed.";
+    }
+
+    function renderBreakpointGrid(infoByRole) {
+      leftoverGrid.innerHTML = roleMeta.map((rm) => {
+        const info = infoByRole?.[rm.key];
+        if (!info || info.budget <= 0) {
+          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No budget entered</div></div>`;
+        }
+        if (!info.bestTarget) {
+          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No further upgrades available with the active ${rm.label} pets.</div></div>`;
+        }
+        const target = info.bestTarget;
+        const p = target.primary;
+        const followUps = (info.steps ?? []).slice(1);
+        const fitLine = info.bestFit
+          ? `<div style="margin-top:6px;font-size:12px;">Affordable now: <strong class="pet-${info.bestFit.quality}">${info.bestFit.petName} P${info.bestFit.fromPage}→P${info.bestFit.toPage}</strong> (${info.bestFit.deltaCost.toLocaleString()})</div>`
+          : "";
+        const primaryHtml = p
+          ? `<strong class="pet-${p.quality}">${p.petName}</strong> <span>P${p.fromPage} <span class="arrow">→</span> P${p.toPage}</span>`
+          : `<strong>Reallocate pages</strong>`;
+        const needHtml = target.shortfall > 0
+          ? `Need <strong>+${target.shortfall.toLocaleString()}</strong> more base units`
+          : `<strong>Affordable now</strong> (no extra materials needed)`;
+        return `
+          <div class="role-box">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong>${rm.label}</strong>
+              <span class="muted">Leftover: ${info.leftover.toLocaleString()} / ${info.budget.toLocaleString()}</span>
+            </div>
+            <div class="step-primary">
+              <div class="step-main">
+                <span class="muted">Next optimized step:</span>
+                ${primaryHtml}
+                <span class="gain-chip">+${formatScore(target.gain)} pts</span>
+              </div>
+              <div class="step-need">
+                ${needHtml} · new spend ${target.spent.toLocaleString()} / ${target.budget.toLocaleString()} (leftover ${target.leftover.toLocaleString()})
+              </div>
+              ${renderSwapChips(target.moves ?? [], p)}
+            </div>
+            ${followUps.length ? `
+              <div class="steps-followups">
+                <div class="sf-title muted">Following steps as you gain more (total extra needed)</div>
+                ${followUps.map(renderStepRow).join("")}
+              </div>
+            ` : ""}
+            ${fitLine}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCurrentSetupComparison(run) {
+      const container = document.getElementById("current-setup-content");
+      const current = run.currentSetup;
+      if (!current) {
+        container.textContent = "Could not evaluate the current setup.";
+        return;
+      }
+      const best = run.best;
+      const activePets = run.activePets;
+      const changes = buildPageChangeMoves(activePets, current.allocations, best.allocations);
+      const changeChips = changes.length
+        ? changes.map((m) =>
+            `<span class="move-chip ${m.direction}">${m.direction === "up" ? "▲" : "▼"} <span class="pet-${m.quality}">${m.petName}</span> P${m.fromPage}→P${m.toPage}</span>`
+          ).join("")
+        : `<span class="chip">Same page allocation as #1</span>`;
+      const pagesText = activePets
+        .filter((p) => (current.allocations[p.id] ?? 0) > 0)
+        .sort((a, b) => (current.allocations[b.id] ?? 0) - (current.allocations[a.id] ?? 0))
+        .map((p) => `${p.name} P${current.allocations[p.id]}`)
+        .join(", ") || "No completed pages";
+      const progressLine = roleMeta
+        .map((rm) => `${rm.label} ${(run.progressByRole[rm.key]?.cost ?? 0).toLocaleString()}`)
+        .join(" · ");
+      const bagLine = roleMeta
+        .map((rm) => `${rm.label} ${toBagBudget(rm.key).toLocaleString()}`)
+        .join(" · ");
+      const budgetLine = roleMeta
+        .map((rm) => `${rm.label} ${(run.budgets[rm.key] ?? 0).toLocaleString()}`)
+        .join(" · ");
+      const totalProgress = roleMeta.reduce(
+        (sum, rm) => sum + (run.progressByRole[rm.key]?.cost ?? 0),
+        0
+      );
+      const totalBag = roleMeta.reduce((sum, rm) => sum + toBagBudget(rm.key), 0);
+      const description = `Completed pages only are scored; in-progress page progress counts toward materials, not page stats.<br>Progress invested: <strong>${totalProgress.toLocaleString()}</strong> base units (${progressLine}). Bag leftover: <strong>${totalBag.toLocaleString()}</strong> (${bagLine}). Total budgets: ${budgetLine}.`;
+      container.innerHTML = renderComparisonCard({
+        tag: "CURRENT",
+        title: `${current.mainSlot} Main`,
+        subtitle: `Sides: ${current.sideSlots.join(", ")} · Pages: ${pagesText}`,
+        description,
+        score: current.totalScore,
+        baselineScore: best.totalScore,
+        stats: current.stats?.total ?? {},
+        baselineStats: best.stats?.total ?? {},
+        chips: `<div class="muted" style="font-size:11px;margin-right:4px;">To reach #1:</div>${changeChips}`,
+      });
+    }
+
+    tipsBestBtn.addEventListener("click", () => {
+      breakpointView = "best";
+      renderBreakpointToggle();
+      if (lastRun) renderBreakpointGrid(lastRun.best.leftoverAdvice);
+    });
+    tipsCurrentBtn.addEventListener("click", () => {
+      breakpointView = "current";
+      renderBreakpointToggle();
+      if (lastRun) renderBreakpointGrid(lastRun.currentAdvice);
+    });
+    renderBreakpointToggle();
 
     runBtn.addEventListener("click", () => {
       if (state.enabled.size < 4) {
@@ -639,7 +1143,13 @@
           ...p,
           synchroBonusPct: state.synchro[p.id],
         }));
-      const budgets = { dps: toBudget("dps"), tank: toBudget("tank"), sup: toBudget("sup") };
+      const progressByRole = computeProgressByRole(FANTOMON_CATALOG, PET_TREES, state.progress);
+      const budgets = Object.fromEntries(
+        roleMeta.map((rm) => [
+          rm.key,
+          toBagBudget(rm.key) + (progressByRole[rm.key]?.cost ?? 0),
+        ])
+      );
       const weights = priorityToWeights(state.priority);
 
       const best = optimizeFantomonSetup({
@@ -653,6 +1163,56 @@
         return;
       }
 
+      trackGoat({
+        path: "/event/calculate",
+        title: "Calculate",
+        event: true,
+      });
+      const setupCode = currentSetupCode();
+      if (setupCode && setupCode !== lastLoggedSetupCode) {
+        lastLoggedSetupCode = setupCode;
+        trackGoat({
+          path: `/calculate/${setupCode}`,
+          title: "Calculated setup",
+          event: true,
+        });
+      }
+
+      const currentAllocations = Object.fromEntries(
+        activePets.map((p) => [p.id, getNormalizedPetProgress(p.id).completedPages])
+      );
+      const currentSetup = evaluateFixedSetup({
+        pets: activePets,
+        trees: PET_TREES,
+        weights,
+        allocations: currentAllocations,
+      });
+      const currentSpentByRole = Object.fromEntries(
+        roleMeta.map((rm) => [rm.key, progressByRole[rm.key]?.cost ?? 0])
+      );
+      const currentAdvice = currentSetup
+        ? computeBreakpointRecommendations(
+            activePets,
+            currentSetup.slotMap,
+            currentSetup.allocations,
+            PET_TREES,
+            weights,
+            budgets,
+            undefined,
+            undefined,
+            { spentByRole: currentSpentByRole }
+          )
+        : null;
+      lastRun = {
+        best,
+        activePets,
+        budgets,
+        weights,
+        progressByRole,
+        currentSetup,
+        currentAdvice,
+      };
+
       document.getElementById("hero-title").textContent = `#1 ${best.mainSlot} Main`;
       document.getElementById("hero-slots").textContent = `50% Sides: ${best.sideSlots.join(", ")}`;
       document.getElementById("hero-score").textContent = `${best.totalScore.toFixed(2)} pts`;
@@ -665,6 +1225,7 @@
       `).join("");
 
       renderRoleBoxes(document.getElementById("hero-roles"), best, budgets, activePets);
+      renderCurrentSetupComparison(lastRun);
 
       // Runner-ups #2–#5 inside the main panel, below #1 (compact comparison cards).
       const runners = (best.topCandidates ?? []).slice(1, 5);
@@ -695,49 +1256,9 @@
       }
 
       // Next optimized breakpoint recommendations per role.
-      const leftoverGrid = document.getElementById("leftover-grid");
-      leftoverGrid.innerHTML = roleMeta.map((rm) => {
-        const info = best.leftoverAdvice[rm.key];
-        if (!info || info.budget <= 0) {
-          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No budget entered</div></div>`;
-        }
-        if (!info.bestTarget) {
-          return `<div class="role-box"><strong>${rm.label}</strong><div class="muted">No further upgrades available with the active ${rm.label} pets.</div></div>`;
-        }
-        const target = info.bestTarget;
-        const p = target.primary ?? target;
-        const followUps = (info.steps ?? []).slice(1);
-        const fitLine = info.bestFit
-          ? `<div style="margin-top:6px;font-size:12px;">Affordable now: <strong class="pet-${info.bestFit.quality}">${info.bestFit.petName} P${info.bestFit.fromPage}→P${info.bestFit.toPage}</strong> (${info.bestFit.deltaCost.toLocaleString()})</div>`
-          : "";
-        return `
-          <div class="role-box">
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong>${rm.label}</strong>
-              <span class="muted">Leftover: ${info.leftover.toLocaleString()} / ${info.budget.toLocaleString()}</span>
-            </div>
-            <div class="step-primary">
-              <div class="step-main">
-                <span class="muted">Next optimized step:</span>
-                <strong class="pet-${p?.quality}">${p?.petName ?? target.petName}</strong>
-                <span>P${p?.fromPage ?? target.fromPage} <span class="arrow">→</span> P${p?.toPage ?? target.toPage}</span>
-                <span class="gain-chip">+${formatScore(target.gain)} pts</span>
-              </div>
-              <div class="step-need">
-                Need <strong>+${target.shortfall.toLocaleString()}</strong> more base units · new spend ${target.spent.toLocaleString()} / ${target.budget.toLocaleString()} (leftover ${target.leftover.toLocaleString()})
-              </div>
-              ${renderSwapChips(target.moves ?? [], p)}
-            </div>
-            ${followUps.length ? `
-              <div class="steps-followups">
-                <div class="sf-title muted">Following steps as you gain more (total extra needed)</div>
-                ${followUps.map(renderStepRow).join("")}
-              </div>
-            ` : ""}
-            ${fitLine}
-          </div>
-        `;
-      }).join("");
+      renderBreakpointGrid(
+        breakpointView === "current" ? currentAdvice : best.leftoverAdvice
+      );
 
       // Insights comparison cards: alternative raw values + diffs from #1 only.
       const cards = generateDeterministicInsights({

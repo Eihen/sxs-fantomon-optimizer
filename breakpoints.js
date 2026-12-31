@@ -117,6 +117,44 @@ function findPrimaryIncrease(rolePets, slotMap, prevPicks, nextPicks, trees, wei
  * This naturally handles both simple additions (e.g. buy an idle pet's P1)
  * and consolidation moves (e.g. drop several P1 pages to unlock a P5).
  */
+function makeStep({
+  index,
+  extraForThisStep,
+  cumulativeExtra,
+  shortfall,
+  budget,
+  spent,
+  leftover,
+  gain,
+  totalGain,
+  deltaCost,
+  stepDeltaCost,
+  moves,
+  primary,
+}) {
+  return {
+    index,
+    extraForThisStep,
+    cumulativeExtra,
+    shortfall,
+    budget,
+    spent,
+    leftover,
+    gain,
+    totalGain,
+    deltaCost,
+    stepDeltaCost,
+    moves,
+    primary,
+    // Flat convenience fields for the primary increased pet.
+    petId: primary?.petId ?? null,
+    petName: primary?.petName ?? null,
+    quality: primary?.quality ?? null,
+    fromPage: primary?.fromPage ?? 0,
+    toPage: primary?.toPage ?? 0,
+  };
+}
+
 function findNextOptimizedSteps(
   rolePets,
   slotMap,
@@ -138,7 +176,45 @@ function findNextOptimizedSteps(
   const solveAt = (budget) =>
     solveRoleDP(rolePets, slotMap, trees, weights, budget, dpStep);
 
-  for (let i = 0; i < maxSteps; i++) {
+  // If the starting picks are not already optimal at the current budget
+  // (for example, a user's fixed current setup), offer the immediate
+  // reallocation as a zero-shortfall step first.
+  if (baseBudget > 0) {
+    const atBudget = solveAt(baseBudget);
+    if (atBudget.score > curScore + SCORE_EPSILON) {
+      const moves = buildMoves(rolePets, curPicks, atBudget.picks);
+      const primary = findPrimaryIncrease(
+        rolePets,
+        slotMap,
+        curPicks,
+        atBudget.picks,
+        trees,
+        weights
+      );
+      steps.push(
+        makeStep({
+          index: 1,
+          extraForThisStep: 0,
+          cumulativeExtra: 0,
+          shortfall: 0,
+          budget: baseBudget,
+          spent: atBudget.exactCost,
+          leftover: baseBudget - atBudget.exactCost,
+          gain: atBudget.score - curScore,
+          totalGain: atBudget.score - base.score,
+          deltaCost: atBudget.exactCost - base.spent,
+          stepDeltaCost: atBudget.exactCost - curSpent,
+          moves,
+          primary,
+        })
+      );
+      curPicks = atBudget.picks;
+      curScore = atBudget.score;
+      curSpent = atBudget.exactCost;
+    }
+  }
+
+  for (let i = steps.length; i < maxSteps; i++) {
     // Guaranteed improvement bound: add the cheapest next page to the current picks.
     let cheapestNextCost = Infinity;
     for (const pet of rolePets) {
@@ -180,27 +256,23 @@ function findNextOptimizedSteps(
       weights
     );
 
-    steps.push({
-      index: i + 1,
-      extraForThisStep: hi - curBudget,
-      cumulativeExtra: hi - baseBudget,
-      shortfall: hi - baseBudget,
-      budget: hi,
-      spent: res.exactCost,
-      leftover: hi - res.exactCost,
-      gain: res.score - curScore,
-      totalGain: res.score - base.score,
-      deltaCost: res.exactCost - base.spent,
-      stepDeltaCost: res.exactCost - curSpent,
-      moves,
-      primary,
-      // Flat convenience fields for the primary increased pet.
-      petId: primary?.petId ?? null,
-      petName: primary?.petName ?? null,
-      quality: primary?.quality ?? null,
-      fromPage: primary?.fromPage ?? 0,
-      toPage: primary?.toPage ?? 0,
-    });
+    steps.push(
+      makeStep({
+        index: steps.length + 1,
+        extraForThisStep: hi - curBudget,
+        cumulativeExtra: hi - baseBudget,
+        shortfall: hi - baseBudget,
+        budget: hi,
+        spent: res.exactCost,
+        leftover: hi - res.exactCost,
+        gain: res.score - curScore,
+        totalGain: res.score - base.score,
+        deltaCost: res.exactCost - base.spent,
+        stepDeltaCost: res.exactCost - curSpent,
+        moves,
+        primary,
+      })
+    );
 
     curPicks = res.picks;
     curScore = res.score;
@@ -228,7 +300,8 @@ export function computeBreakpointRecommendations(
   weights,
   budgets,
   dpStep = DP_BUCKET_STEP,
-  maxSteps = MAX_BREAKPOINT_STEPS
+  maxSteps = MAX_BREAKPOINT_STEPS,
+  options = {}
 ) {
   const out = {};
 
@@ -237,20 +310,22 @@ export function computeBreakpointRecommendations(
     const rolePets = pets.filter((p) => p.role === role);
     const pages = trees[role] ?? [];
 
-    let spent = 0;
+    let modeledSpent = 0;
     const allBreakpoints = [];
 
     for (const pet of rolePets) {
       const currentPage = allocations[pet.id] ?? 0;
       const opts = buildPetPageOptions(pet, pages, weights, Number.MAX_SAFE_INTEGER);
       const currentOpt = opts.find((o) => o.pages === currentPage) ?? opts[0];
-      spent += currentOpt.cost;
+      modeledSpent += currentOpt.cost;
 
       const slotShare = slotMap.get(pet.id) ?? SLOT_SHARES.idle;
       const petHull = getPetBreakpoints(pet, currentPage, pages, weights, slotShare);
       allBreakpoints.push(...petHull);
     }
 
+    const spentOverride = options?.spentByRole?.[role];
+    const spent = Number.isFinite(spentOverride) ? spentOverride : modeledSpent;
     const leftover = Math.max(0, budget - spent);
     const bestFit =
       allBreakpoints

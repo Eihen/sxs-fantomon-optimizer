@@ -1,8 +1,14 @@
 import { MAX_APTITUDE_PAGES } from "./fantomonLibrary.js";
+import {
+  PAGE_COST_TEMPLATES,
+  TREE_REPEAT_TEMPLATE_PAGES,
+} from "./materialCosts.js";
 
 /**
  * Sword x Staff 30-page Mythic ability trees (no promotion gates).
  * Costs are expressed in role base units (Tier1 + 4 * Tier2 + 16 * Tier3).
+ * Each page also carries its material breakdown (`nodeCount`, `materials`,
+ * and per-level `nodeLevelCosts`) from `PAGE_COST_TEMPLATES`.
  *
  * Flat nodes (`hp/atk/def/spd`) use the flat quality multiplier and are further
  * multiplied by the matching percentage nodes (`hpPct/atkPct/defPct/spdPct`).
@@ -12,23 +18,32 @@ import { MAX_APTITUDE_PAGES } from "./fantomonLibrary.js";
  */
 export const TREE_REPEAT_START_PAGE = 12;
 
-export const TREE_REPEAT_PAGES = [
-  { page: 8,  cost: 6800 },
-  { page: 9,  cost: 7344 },
-  { page: 10, cost: 7888 },
-];
+export const TREE_REPEAT_PAGES = TREE_REPEAT_TEMPLATE_PAGES.map((page) => ({
+  page,
+  cost: PAGE_COST_TEMPLATES[page].cost,
+}));
+
+function withPageCosts(page, templatePage) {
+  const template = PAGE_COST_TEMPLATES[templatePage];
+  return {
+    ...page,
+    templatePage,
+    cost: template.cost,
+    nodeCount: template.nodeCount,
+    materials: { ...template.materials },
+    nodeLevelCosts: template.nodeLevelCosts.map((level) => ({ ...level })),
+  };
+}
 
 export function build30Pages(basePages) {
-  const pages = [...basePages];
+  const pages = basePages.map((page) => withPageCosts(page, page.page));
   for (let p = TREE_REPEAT_START_PAGE; p <= MAX_APTITUDE_PAGES; p++) {
-    const template =
-      TREE_REPEAT_PAGES[(p - TREE_REPEAT_START_PAGE) % TREE_REPEAT_PAGES.length];
-    const stats = basePages[template.page - 1];
-    pages.push({
-      ...stats,
-      page: p,
-      cost: template.cost,
-    });
+    const templatePage =
+      TREE_REPEAT_TEMPLATE_PAGES[
+        (p - TREE_REPEAT_START_PAGE) % TREE_REPEAT_TEMPLATE_PAGES.length
+      ];
+    const stats = basePages[templatePage - 1];
+    pages.push(withPageCosts({ ...stats, page: p }, templatePage));
   }
   return pages;
 }
