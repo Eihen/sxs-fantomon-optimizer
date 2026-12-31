@@ -18,7 +18,6 @@
     select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
     input[type="checkbox"] { cursor: pointer; }
     .progress-chip { padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-    .progress-chip.active { outline: 2px solid var(--accent); }
     .progress-editor-row td { background: rgba(15, 23, 42, 0.65); padding: 10px 12px; }
     .progress-editor { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
     .editor-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
@@ -44,12 +43,7 @@
     .mat-summary { margin-top: 2px; margin-left: 72px; font-size: 11px; line-height: 1.45; }
     .mat-summary .mat-total { color: var(--text); }
     .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    button { background: var(--accent); color: #0b1120; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
-    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
-    button.active { outline: 2px solid var(--accent); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
     #share-btn { min-width: 132px; white-space: nowrap; }
-    #share-btn.copied { background: var(--good); color: #0b1120; border-color: var(--good); }
     .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     .section-head h2 { margin-bottom: 4px; }
 
@@ -162,7 +156,11 @@
         <h1>Fantomon Synchro &amp; Aptitude Optimizer</h1>
         <div class="muted">Optimize your Main and Side slots, aptitude pages, and role material budgets.</div>
       </div>
-      <a class="page-link" href="./check-my-math.html">Check My Math →</a>
+      <div class="page-links">
+        <a class="page-link" href="./index.html" aria-current="page">Calculator</a>
+        <a class="page-link" href="./check-my-math.html">Check My Math</a>
+        <a class="page-link" href="./changelog.html">Changelog</a>
+      </div>
     </header>
 
     <!-- Top: 3 flex tables side by side -->
@@ -275,6 +273,7 @@
     </section>
   </div>
 
+  <script type="module" src="./banner.js"></script>
   <script type="module">
     import {
       DEFAULT_MATERIALS,

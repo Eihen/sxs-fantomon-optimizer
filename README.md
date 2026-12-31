@@ -27,6 +27,7 @@ Static ES-module calculator (no backend required, no build step). Serve over HTT
 - Shareable settings links: **Copy Share Link** encodes the active roster, synchro values, per-role bag materials, per-Fantomon aptitude, preset, and custom priority into a compact URL hash (`#s=<base64url>`). Opening a shared link ignores saved `localStorage` settings; defaults and unchanged values are omitted to keep links short.
 - GoatCounter analytics (`https://eihen.goatcounter.com/count`): standard pageviews count access volume, while custom events log shared setup opens (`/share/<canonical-code>`), calculated setups (`/calculate/<canonical-code>`), and aggregate Calculate/copy-share-link actions. Setup codes use the same compact share encoding and contain no personal data beyond the calculator settings.
 - Second page `check-my-math.html` (linked from the main page) documents formulas, stable constant identifiers, catalog/tree value tables, reference sources, and in-game verified base values.
+- Changelog page (`changelog.html`, backed by `changelog.js`) records user-facing updates. Returning visitors see a dismissible top banner for recent versions, with a link to the matching changelog entry; dismissal and impressions are tracked in a separate `localStorage` key.
 
 ## GitHub Pages
 

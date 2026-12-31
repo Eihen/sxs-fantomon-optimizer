@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Changelog — Sword x Staff Fantomon Optimizer</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .changelog-list { display: flex; flex-direction: column; gap: 16px; }
+    .changelog-entry { scroll-margin-top: 16px; }
+    .changelog-entry:target { border-color: var(--accent); }
+    .changelog-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .changelog-date { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .changelog-badge { display: inline-block; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); color: var(--accent); border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .changelog-entry h2 { margin: 0 0 8px; }
+    .changelog-changes { margin: 0; padding-left: 20px; font-size: 13px; }
+    .changelog-changes li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-head">
+      <div>
+        <div class="eyebrow">Sword x Staff · Fantomon Optimizer</div>
+        <h1>Changelog</h1>
+        <div class="muted">New features, fixes, and formula updates for the optimizer.</div>
+      </div>
+      <div class="page-links">
+        <a class="page-link" href="./index.html">Calculator</a>
+        <a class="page-link" href="./check-my-math.html">Check My Math</a>
+        <a class="page-link" href="./changelog.html" aria-current="page">Changelog</a>
+      </div>
+    </header>
+
+    <div id="changelog-list" class="changelog-list"></div>
+  </div>
+
+  <script type="module">
+    import { CHANGELOG } from "./changelog.js";
+
+    function formatDate(dateString) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString || "");
+      if (!match) return dateString || "";
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      return date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    }
+
+    const list = document.getElementById("changelog-list");
+    if (list) {
+      CHANGELOG.forEach((entry, index) => {
+        const article = document.createElement("article");
+        article.className = "card changelog-entry";
+        article.id = entry.id;
+
+        const meta = document.createElement("div");
+        meta.className = "changelog-meta";
+        const time = document.createElement("time");
+        time.className = "changelog-date";
+        time.dateTime = entry.date;
+        time.textContent = formatDate(entry.date);
+        meta.appendChild(time);
+        if (index === 0) {
+          const badge = document.createElement("span");
+          badge.className = "changelog-badge";
+          badge.textContent = "Latest";
+          meta.appendChild(badge);
+        }
+
+        const title = document.createElement("h2");
+        title.textContent = entry.title;
+
+        const changes = document.createElement("ul");
+        changes.className = "changelog-changes";
+        for (const change of entry.changes || []) {
+          const item = document.createElement("li");
+          item.textContent = change;
+          changes.appendChild(item);
+        }
+
+        article.append(meta, title, changes);
+        list.appendChild(article);
+      });
+    }
+  </script>
+</body>
+</html>
