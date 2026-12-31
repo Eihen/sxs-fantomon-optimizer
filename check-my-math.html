@@ -4,43 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Check My Math — Sword x Staff Fantomon Optimizer</title>
+  <link rel="stylesheet" href="./styles.css" />
   <style>
-    :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #1e293b;
-      --border: #334155;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --good: #4ade80;
-      --warn: #fbbf24;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    h1 { margin: 0; font-size: 26px; }
-    h2 { margin: 0 0 10px; font-size: 18px; }
-    h3 { margin: 16px 0 6px; font-size: 14px; color: var(--text); }
+    h3 { margin: 16px 0 6px; color: var(--text); }
     p { margin: 6px 0; }
-    a { color: var(--accent); }
     ul { margin: 6px 0; padding-left: 20px; }
     li { margin: 3px 0; }
-    .muted { color: var(--muted); font-size: 12px; }
-    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
-    .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-    .back-link { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; text-decoration: none; font-weight: 600; white-space: nowrap; }
-    .back-link:hover { border-color: var(--accent); }
 
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    table { font-size: 12px; }
+    th, td { vertical-align: top; }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .table-scroll { overflow-x: auto; }
-    .pet-epic { color: #c084fc; font-weight: 600; }
-    .pet-legendary { color: #fb923c; font-weight: 600; }
-    .pet-mythic { color: #facc15; font-weight: 600; }
 
     .formula { background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-x: auto; white-space: pre; line-height: 1.6; }
     .formula.good { border-left-color: var(--good); }
@@ -67,7 +41,7 @@
         <h1>Check My Math</h1>
         <div class="muted">Formulas, hardcoded constants, and value tables used by the calculator.</div>
       </div>
-      <a class="back-link" href="./index.html">← Back to Calculator</a>
+      <a class="page-link" href="./index.html">← Back to Calculator</a>
     </header>
 
     <section class="card">
@@ -218,16 +192,16 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
         <code>getNodeFullMaterials(page)</code> sums all 10 levels.
       </p>
       <div id="node-level-cost-table" class="table-scroll"></div>
-      <h3>Progression cost model (<code>progression.js</code>)</h3>
+      <h3>Aptitude cost model (<code>progression.js</code>)</h3>
       <p class="muted">
-        Per-pet progress is <code>{ completedPages, fullNodes, partialNodes }</code>, where
+        Per-pet aptitude state is <code>{ completedPages, fullNodes, partialNodes }</code>, where
         <code>fullNodes</code> are Lv 10 nodes on the next page and each <code>partialNodes[i]</code> is a level 1–9.
         <code>normalizePetProgress(rolePages, progress)</code> clamps values to the next page's <code>.nodeCount</code>
         and rolls a fully maxed page into <code>completedPages</code>.
         <code>computePetProgressCost(rolePages, progress)</code> sums completed page <code>.materials</code>,
         full nodes, and partial node cumulative materials.
         <code>computeProgressByRole(catalog, trees, progressByPet)</code> aggregates spent materials per role;
-        total role budget = bag leftover + progress cost, optimized by base units only.
+        total role budget = bag leftover + aptitude cost, optimized by base units only.
       </p>
     </section>
 
@@ -581,7 +555,7 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
         num(DEFAULT_BUDGETS[role]),
         `materialsToBudget(DEFAULT_MATERIALS.${role})`,
       ]),
-      ["STORAGE_KEY", JSON.stringify(STORAGE_KEY), "Roster, synchro, bag materials, progression, priority"],
+      ["STORAGE_KEY", JSON.stringify(STORAGE_KEY), "Roster, synchro, bag materials, aptitude, priority"],
       ["STAT_KEYS", STAT_KEYS.join(", "), "All weighted stat keys"],
       ["STAT_REFERENCE_PAGE", String(STAT_REFERENCE_PAGE), "Reference page index (1-based), same page across role trees"],
       ["STAT_REFERENCES", STAT_KEYS.map((k) => `${k}: ${STAT_REFERENCES[k]}`).join(", "), "Page-normalization reference per stat (max across roles on STAT_REFERENCE_PAGE)"],

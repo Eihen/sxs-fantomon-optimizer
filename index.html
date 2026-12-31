@@ -6,35 +6,13 @@
   <title>Sword x Staff — Fantomon Synchro & Aptitude Optimizer</title>
   <script data-goatcounter="https://eihen.goatcounter.com/count"
           async src="https://gc.zgo.at/count.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
   <style>
-    :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #1e293b;
-      --border: #334155;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --good: #4ade80;
-      --bad: #f87171;
-      --warn: #fbbf24;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 1380px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    h1, h2, h3 { margin: 0 0 10px; }
-    h2 { font-size: 16px; }
-    h3 { font-size: 14px; color: var(--muted); }
-
     /* Top flex tables for Fantomon roster (3 side-by-side, natural wrap) */
     .roster-flex { display: flex; flex-wrap: wrap; gap: 12px; }
     .roster-col { flex: 1 1 380px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: middle; }
-    .pet-epic { color: #c084fc; font-weight: 600; }
-    .pet-legendary { color: #fb923c; font-weight: 600; }
-    .pet-mythic { color: #facc15; font-weight: 600; }
+    table { font-size: 13px; }
+    th, td { vertical-align: middle; }
     tr.pet-disabled td { opacity: 0.45; }
     input[type="number"] { width: 76px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
     select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
@@ -54,6 +32,11 @@
 
     /* Controls strip */
     .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .controls-grid > .card { display: flex; flex-direction: column; }
+    .panel-footer { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
+    .panel-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .panel-feedback { margin-bottom: 6px; line-height: 1.35; }
+    .panel-feedback:empty { display: none; }
     .mat-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 8px; align-items: center; margin-bottom: 6px; }
     .mat-header { margin-bottom: 4px; font-size: 11px; }
     .mat-role { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(51, 65, 85, 0.55); }
@@ -65,6 +48,8 @@
     button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
     button.active { outline: 2px solid var(--accent); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #share-btn { min-width: 132px; white-space: nowrap; }
+    #share-btn.copied { background: var(--good); color: #0b1120; border-color: var(--good); }
     .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     .section-head h2 { margin-bottom: 4px; }
 
@@ -74,16 +59,17 @@
     .priority-tier-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
     .priority-tier-title { font-size: 12px; font-weight: 700; }
     .priority-tier-mult { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .priority-tier-list { display: flex; flex-direction: column; gap: 5px; min-height: 34px; }
-    .priority-item { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; font-size: 12px; cursor: grab; }
+    .priority-tier-list { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 5px; min-height: 34px; }
+    .priority-item { display: flex; align-items: center; gap: 4px; flex: 1 1 235px; min-width: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 5px; font-size: 12px; cursor: grab; }
     .priority-item.dragging { opacity: 0.4; }
-    .priority-item.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+    .priority-item.drop-before { box-shadow: -2px 0 0 var(--accent); }
+    .priority-item.drop-after { box-shadow: 2px 0 0 var(--accent); }
     .priority-tier-list.drop-end { box-shadow: inset 0 -2px 0 var(--accent); }
-    .priority-item-name { flex: 1; min-width: 84px; }
-    .priority-handle { color: var(--muted); cursor: grab; user-select: none; padding: 0 2px; }
+    .priority-item-name { flex: 1 1 64px; min-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .priority-handle { color: var(--muted); cursor: grab; user-select: none; padding: 0 1px; }
     .priority-item-mult { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .priority-item button { padding: 1px 6px; font-size: 11px; border-radius: 6px; }
-    .priority-item select { font-size: 11px; padding: 2px 4px; max-width: 96px; }
+    .priority-item button { padding: 1px 5px; font-size: 11px; border-radius: 6px; }
+    .priority-item select { font-size: 11px; padding: 2px 3px; max-width: 76px; }
     .priority-empty { color: var(--muted); font-size: 11px; padding: 6px 4px; border: 1px dashed var(--border); border-radius: 6px; text-align: center; }
     .priority-warning { margin: 8px 0; }
     .priority-feedback { font-size: 11px; color: var(--muted); align-self: center; }
@@ -107,9 +93,6 @@
     .leftover-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
     .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
     .warn { color: var(--warn); font-size: 12px; }
-    .muted { color: var(--muted); font-size: 12px; }
-    .doc-link { color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-    .doc-link:hover { background: rgba(56, 189, 248, 0.16); }
     .disclaimer { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; }
     .disclaimer h2 { font-size: 13px; color: var(--warn); margin-bottom: 4px; }
     .disclaimer ul { margin: 6px 0 0; padding-left: 18px; }
@@ -173,14 +156,20 @@
 </head>
 <body>
   <div class="wrap">
+    <header class="page-head">
+      <div>
+        <div class="eyebrow">Sword x Staff · Fantomon Optimizer</div>
+        <h1>Fantomon Synchro &amp; Aptitude Optimizer</h1>
+        <div class="muted">Optimize your Main and Side slots, aptitude pages, and role material budgets.</div>
+      </div>
+      <a class="page-link" href="./check-my-math.html">Check My Math →</a>
+    </header>
+
     <!-- Top: 3 flex tables side by side -->
     <section class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
         <h2 style="margin:0;">Fantomon Roster</h2>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="muted">Color = Rarity (Purple: Epic, Orange: Legendary, Yellow: Mythic)</span>
-          <a class="doc-link" href="./check-my-math.html">Check my math →</a>
-        </div>
+        <span class="muted">Color = Rarity (Purple: Epic, Orange: Legendary, Yellow: Mythic)</span>
       </div>
       <div id="roster-flex" class="roster-flex"></div>
     </section>
@@ -209,16 +198,15 @@
     <section class="controls-grid">
       <div class="card">
         <h2>Materials &amp; Bag (Base Units = Blue + 4×Purple + 16×Orange)</h2>
-        <div class="muted" style="margin-bottom:8px;">Enter leftover materials in your bag. Materials invested in each Fantomon's recorded progress are added automatically to its role's total budget.</div>
+        <div class="muted" style="margin-bottom:8px;">Enter leftover materials in your bag. Materials invested in each Fantomon's recorded aptitude pages/nodes are added automatically to its role's total budget.</div>
         <div id="materials-form"></div>
-        <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button id="run-btn" type="button">Calculate</button>
-          <button id="share-btn" type="button" class="secondary">Copy Share Link</button>
-          <span id="status" class="muted"></span>
-        </div>
-        <div id="share-feedback" class="muted" style="margin-top:6px;"></div>
-        <div id="share-box" style="display:none;margin-top:6px;">
-          <input id="share-url" type="text" readonly aria-label="Shareable settings link" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;">
+        <div class="panel-footer">
+          <div id="share-feedback" class="muted panel-feedback" aria-live="polite"></div>
+          <div class="panel-actions">
+            <button id="run-btn" type="button">Calculate</button>
+            <button id="share-btn" type="button" class="secondary">Copy Share Link</button>
+            <span id="status" class="muted"></span>
+          </div>
         </div>
       </div>
 
@@ -261,7 +249,7 @@
     <!-- Current setup comparison -->
     <section id="current-setup-card" class="card">
       <h2>My Current Setup vs #1</h2>
-      <div id="current-setup-content" class="muted">Run Calculate to compare your recorded progression with the optimized setup.</div>
+      <div id="current-setup-content" class="muted">Run Calculate to compare your recorded aptitude pages with the optimized setup.</div>
     </section>
 
     <!-- Leftover material recommendations -->
@@ -555,7 +543,7 @@
               <th></th>
               <th>Fantomon</th>
               <th style="text-align:right;">Synchro %</th>
-              <th style="text-align:right;">Progress</th>
+              <th style="text-align:right;">Aptitude</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -611,7 +599,7 @@
 
         inProgressHtml = `
           <div class="editor-section">
-            <div class="muted">Page ${completed + 1} in progress · ${nodeCount} nodes · template P${page.templatePage}</div>
+            <div class="muted">Page ${completed + 1} · ${nodeCount} nodes · template P${page.templatePage}</div>
             <div class="editor-grid">
               <label>Fully maxed nodes (Lv 10)
                 <input type="number" min="0" max="${maxFull}" step="1" data-progress-full="${petId}" value="${progress.fullNodes}">
@@ -630,7 +618,7 @@
       row.querySelector("td").innerHTML = `
         <div class="progress-editor">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong>Progress — <span class="pet-${pet.quality}">${pet.name}</span></strong>
+            <strong>Aptitude — <span class="pet-${pet.quality}">${pet.name}</span></strong>
             <button type="button" class="secondary small-btn" data-progress-close="${petId}">Close</button>
           </div>
           <div class="editor-grid">
@@ -697,7 +685,7 @@
         };
         const totalCost = materialsToBudget(total);
         el.innerHTML = `
-          <div>From progress: ${formatMaterialBreakdown(info.materials)} = ${info.cost.toLocaleString()} units</div>
+          <div>From aptitude: ${formatMaterialBreakdown(info.materials)} = ${info.cost.toLocaleString()} units</div>
           <div class="mat-total">Total budget: ${formatMaterialBreakdown(total)} = <strong>${totalCost.toLocaleString()} base units</strong></div>
         `;
       }
@@ -921,6 +909,7 @@
       prioFormulaNote.textContent = `Each stat is normalized by its page ${STAT_REFERENCE_PAGE} reference, then weighted by category (Main ${PRIORITY_TIER_MULTIPLIERS.main}× · Secondary ${PRIORITY_TIER_MULTIPLIERS.secondary}× · Low ${PRIORITY_TIER_MULTIPLIERS.low}×) and a smaller order boost inside each category (top 1× → bottom ${(1 - PRIORITY_ORDER_BOOST_RANGE).toFixed(2)}×).`;
       priorityTiersBox.innerHTML = PRIORITY_TIER_KEYS.map((tier) => {
         const stats = state.priorityTiers[tier];
+        const tierOptionLabels = { main: "Main", secondary: "Secondary", low: "Low" };
         const rows = stats.map((stat, idx) => {
           const effective = getPriorityTierEffectiveMultiplier(tier, idx, stats.length);
           const label = STAT_LABELS[stat];
@@ -932,7 +921,7 @@
               <button type="button" class="secondary" data-prio-action="up" data-stat="${stat}" data-tier="${tier}" ${idx === 0 ? "disabled" : ""} aria-label="Move ${label} up">↑</button>
               <button type="button" class="secondary" data-prio-action="down" data-stat="${stat}" data-tier="${tier}" ${idx === stats.length - 1 ? "disabled" : ""} aria-label="Move ${label} down">↓</button>
               <select data-prio-action="tier" data-stat="${stat}" data-tier="${tier}" aria-label="Move ${label} to category">
-                ${PRIORITY_TIER_KEYS.map((t) => `<option value="${t}" ${t === tier ? "selected" : ""}>${PRIORITY_TIER_LABELS[t]}</option>`).join("")}
+                ${PRIORITY_TIER_KEYS.map((t) => `<option value="${t}" ${t === tier ? "selected" : ""}>${tierOptionLabels[t]}</option>`).join("")}
               </select>
             </div>
           `;
@@ -995,8 +984,8 @@
     function cleanupDragState() {
       draggedStat = null;
       dropTarget = null;
-      priorityTiersBox.querySelectorAll(".dragging, .drag-over, .drop-before, .drop-end")
-        .forEach((el) => el.classList.remove("dragging", "drag-over", "drop-before", "drop-end"));
+      priorityTiersBox.querySelectorAll(".dragging, .drag-over, .drop-before, .drop-after, .drop-end")
+        .forEach((el) => el.classList.remove("dragging", "drag-over", "drop-before", "drop-after", "drop-end"));
     }
 
     presetDpsBtn.addEventListener("click", () => {
@@ -1074,17 +1063,23 @@
       let idx = items.length;
       for (let i = 0; i < items.length; i++) {
         const rect = items[i].getBoundingClientRect();
-        if (e.clientY < rect.top + rect.height / 2) {
+        if (e.clientY < rect.top) {
+          idx = i;
+          break;
+        }
+        if (e.clientY <= rect.bottom && e.clientX < rect.left + rect.width / 2) {
           idx = i;
           break;
         }
       }
       dropTarget = { tier, index: idx };
-      priorityTiersBox.querySelectorAll(".drag-over, .drop-before, .drop-end")
-        .forEach((el) => el.classList.remove("drag-over", "drop-before", "drop-end"));
+      priorityTiersBox.querySelectorAll(".drag-over, .drop-before, .drop-after, .drop-end")
+        .forEach((el) => el.classList.remove("drag-over", "drop-before", "drop-after", "drop-end"));
       tierEl.classList.add("drag-over");
       if (idx < items.length) {
         items[idx].classList.add("drop-before");
+      } else if (items.length > 0) {
+        items[items.length - 1].classList.add("drop-after");
       } else {
         listEl.classList.add("drop-end");
       }
@@ -1110,13 +1105,23 @@
 
     const shareBtn = document.getElementById("share-btn");
     const shareFeedback = document.getElementById("share-feedback");
-    const shareBox = document.getElementById("share-box");
-    const shareUrlInput = document.getElementById("share-url");
+    const SHARE_BUTTON_LABEL = "Copy Share Link";
+    let shareButtonResetTimer = null;
 
     if (loadedFromShare) {
       shareFeedback.textContent = "Loaded settings from the shared link; saved localStorage settings were ignored.";
     } else if (shareError) {
       shareFeedback.textContent = "Invalid share link — loaded saved settings instead.";
+    }
+
+    function flashShareButton(label) {
+      shareBtn.textContent = label;
+      if (shareButtonResetTimer) clearTimeout(shareButtonResetTimer);
+      shareButtonResetTimer = setTimeout(() => {
+        shareBtn.textContent = SHARE_BUTTON_LABEL;
+        shareBtn.classList.remove("copied");
+        shareButtonResetTimer = null;
+      }, 3000);
     }
 
     async function copyText(text) {
@@ -1126,12 +1131,21 @@
           return true;
         } catch (_) {}
       }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.top = "-9999px";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
       try {
-        shareUrlInput.focus();
-        shareUrlInput.select();
         return document.execCommand("copy");
       } catch (_) {
         return false;
+      } finally {
+        textarea.remove();
       }
     }
 
@@ -1143,12 +1157,10 @@
         shareFeedback.textContent = "Could not create a share link from the current settings.";
         return;
       }
-      shareUrlInput.value = url;
-      shareBox.style.display = "block";
+      shareFeedback.textContent = "";
       const copied = await copyText(url);
-      shareFeedback.textContent = copied
-        ? "Share link copied. Opening it uses these settings and ignores saved localStorage settings."
-        : "Share link ready below — copy it manually.";
+      shareBtn.classList.toggle("copied", copied);
+      flashShareButton(copied ? "Link copied" : "Copy failed");
       trackGoat({
         path: "/event/copy-share-link",
         title: copied ? "Share link copied" : "Share link created",
@@ -1299,7 +1311,7 @@
       tipsBestBtn.classList.toggle("active", breakpointView === "best");
       tipsCurrentBtn.classList.toggle("active", breakpointView === "current");
       breakpointDesc.textContent = breakpointView === "current"
-        ? "Each step is the next allocation the optimizer switches to as you gain materials — starting from your current completed pages with your current setup's best slots held fixed. Partial node progress counts toward materials but is not modeled as page stats."
+        ? "Each step is the next allocation the optimizer switches to as you gain materials — starting from your current completed pages with your current setup's best slots held fixed. Partial nodes count toward materials but are not modeled as page stats."
         : "Each step is the next allocation the optimizer switches to as you gain materials — re-solved with #1's slots held fixed, including any page swaps needed.";
     }
 
@@ -1390,7 +1402,7 @@
         0
       );
       const totalBag = roleMeta.reduce((sum, rm) => sum + toBagBudget(rm.key), 0);
-      const description = `Completed pages only are scored; in-progress page progress counts toward materials, not page stats.<br>Progress invested: <strong>${totalProgress.toLocaleString()}</strong> base units (${progressLine}). Bag leftover: <strong>${totalBag.toLocaleString()}</strong> (${bagLine}). Total budgets: ${budgetLine}.`;
+      const description = `Completed pages only are scored; unfinished page nodes count toward materials, not page stats.<br>Aptitude invested: <strong>${totalProgress.toLocaleString()}</strong> base units (${progressLine}). Bag leftover: <strong>${totalBag.toLocaleString()}</strong> (${bagLine}). Total budgets: ${budgetLine}.`;
       container.innerHTML = renderComparisonCard({
         tag: "CURRENT",
         title: `${current.mainSlot} Main`,
