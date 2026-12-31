@@ -187,30 +187,6 @@ export const WEIGHT_PRESETS = {
 };
 
 /**
- * Weight formula coefficients per stat:
- *   weight = scale * (base + rankScale * rankFactor)
- * where rankFactor = (STAT_KEYS.length - priorityIndex) / STAT_KEYS.length.
+ * Stat-priority presets. Weights themselves are derived from the priority
+ * order in `weights.js` using page-normalized references (`STAT_REFERENCES`).
  */
-export const WEIGHT_COEFFICIENTS = {
-  atk:          { scale: 1.0,  base: 0.4, rankScale: 1.6 },
-  dmgBoost:     { scale: 50.0, base: 0.3, rankScale: 1.4 },
-  dmgReduction: { scale: 15.0, base: 0.3, rankScale: 1.4 },
-  spd:          { scale: 1.2,  base: 0.2, rankScale: 1.2 },
-  def:          { scale: 0.8,  base: 0.2, rankScale: 1.2 },
-  hp:           { scale: 0.15, base: 0.2, rankScale: 1.0 },
-  critRate:     { scale: 25.0, base: 0.2, rankScale: 1.0 },
-  accuracy:     { scale: 20.0, base: 0.2, rankScale: 1.0 },
-  blockRate:    { scale: 20.0, base: 0.2, rankScale: 1.0 },
-};
-
-export function priorityToWeights(priorityOrder) {
-  const weights = {};
-  const n = priorityOrder.length;
-  priorityOrder.forEach((stat, idx) => {
-    const coeff = WEIGHT_COEFFICIENTS[stat];
-    if (!coeff) return;
-    const rankFactor = (n - idx) / n;
-    weights[stat] = coeff.scale * (coeff.base + coeff.rankScale * rankFactor);
-  });
-  return weights;
-}

@@ -124,6 +124,9 @@
     .cmp-card.compact .stat-diff-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 4px; }
     .cmp-card.compact .stat-diff { padding: 4px 6px; }
     .cmp-card.compact .sd-raw { font-size: 12px; }
+    .cmp-actions { margin-top: 8px; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .apply-btn { padding: 3px 9px; font-size: 11px; border-radius: 7px; }
+    .step-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     /* Per-role inherited stat breakdown */
     .role-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 4px 8px; margin-top: 6px; }
@@ -209,6 +212,7 @@
           <button id="toggle-adv" type="button" class="secondary">Advanced Order</button>
         </div>
         <div id="priority-summary" class="muted"></div>
+        <div id="priority-formula-note" class="muted" style="margin-top:6px;font-size:12px;"></div>
         <div class="muted" style="margin-top:8px;font-size:12px;">
           <strong>Tank preset is a guess:</strong> I don't know what the actual tank stat priorities should be and just threw a random order together. If you have a better suggestion, let me know!
         </div>
@@ -226,6 +230,7 @@
       <div style="text-align:right;">
         <div class="muted">COMPARE SCORE</div>
         <div id="hero-score" style="font-size:16px;font-weight:700;color:var(--muted);">—</div>
+        <button id="apply-best-btn" type="button" class="secondary apply-btn" style="margin-top:8px;" disabled>Apply #1 to my setup</button>
       </div>
       <div id="hero-stats" class="stats-strip" style="flex-basis:100%;"></div>
       <div id="hero-roles" class="role-cols" style="flex-basis:100%;"></div>
@@ -275,8 +280,11 @@
       STORAGE_KEY,
       WEIGHT_PRESETS,
       materialsToBudget,
-      priorityToWeights,
     } from "./fantomonLibrary.js";
+    import {
+      STAT_REFERENCE_PAGE,
+      priorityToWeights,
+    } from "./weights.js";
     import { PET_TREES } from "./petTrees.js";
     import { optimizeFantomonSetup } from "./optimizer.js";
     import { generateDeterministicInsights } from "./insights.js";
@@ -291,6 +299,7 @@
     } from "./progression.js";
     import { buildPageChangeMoves, evaluateFixedSetup } from "./currentSetup.js";
     import { computeBreakpointRecommendations } from "./breakpoints.js";
+    import { applyAllocationToSetup } from "./applySetup.js";
 
     function debounce(fn, delay = 250) {
       let timer = null;
@@ -630,6 +639,21 @@
       }
     }
 
+    function syncMaterialInputs() {
+      matForm.querySelectorAll("input[data-role]").forEach((inp) => {
+        const value = state.materials[inp.dataset.role]?.[inp.dataset.tier];
+        inp.value = Number(value) || 0;
+      });
+    }
+
+    function syncProgressUI() {
+      state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, state.progress);
+      for (const pet of FANTOMON_CATALOG) updateProgressChip(pet.id);
+      if (openProgressPetId) renderProgressEditor(openProgressPetId);
+      renderMaterialsSummary();
+      syncMaterialInputs();
+    }
+
     const runBtn = document.getElementById("run-btn");
     const status = document.getElementById("status");
 
@@ -780,6 +804,7 @@
     });
 
     const prioSummary = document.getElementById("priority-summary");
+    const prioFormulaNote = document.getElementById("priority-formula-note");
     const advBox = document.getElementById("advanced-priority");
     const presetDpsBtn = document.getElementById("preset-dps");
     const presetTankBtn = document.getElementById("preset-tank");
@@ -789,6 +814,7 @@
       presetDpsBtn.classList.toggle("active", state.preset === "dps");
       presetTankBtn.classList.toggle("active", state.preset === "tank");
       prioSummary.textContent = "Order: " + state.priority.map((k) => STAT_LABELS[k]).join(" > ");
+      prioFormulaNote.textContent = `Scores use page-normalized weights: each raw stat is divided by its page ${STAT_REFERENCE_PAGE} reference across the role trees, then weighted by its priority rank.`;
       advBox.style.display = state.advancedOpen ? "flex" : "none";
       advBox.innerHTML = state.priority.map((k, idx) => `
         <div class="prio-item">
@@ -929,7 +955,7 @@
     }
 
     // Shared comparison card: used by both hero runner-ups and insight cards.
-    function renderComparisonCard({ tag, title, subtitle, description, score, baselineScore, stats, baselineStats, chips, compact = false }) {
+    function renderComparisonCard({ tag, title, subtitle, description, score, baselineScore, stats, baselineStats, chips, actions, compact = false }) {
       const scoreDiff = Math.abs(score - baselineScore) < 0.005 ? 0 : score - baselineScore;
       const cls = scoreDiff > 0 ? "up" : scoreDiff < 0 ? "down" : "flat";
       return `
@@ -942,6 +968,7 @@
           ${description ? `<div class="cmp-desc">${description}</div>` : ""}
           ${chips ? `<div class="chips">${chips}</div>` : ""}
           ${renderStatDiffGrid(stats, baselineStats)}
+          ${actions ? `<div class="cmp-actions">${actions}</div>` : ""}
         </div>
       `;
     }
@@ -987,20 +1014,26 @@
       return parts.length ? `<div class="chips move-chips">${parts.join("")}</div>` : "";
     }
 
-    function renderStepRow(step) {
+    function renderStepRow(step, role, stepIndex) {
       const p = step.primary;
       const swaps = step.moves.filter((m) => !(m.direction === "up" && m.petId === p?.petId));
       const swapText = swaps.length
         ? ` <span class="muted">(${swaps.map((m) => `${m.direction === "up" ? "▲" : "▼"} ${m.petName} P${m.fromPage}→P${m.toPage}`).join(", ")})</span>`
         : "";
       const needText = step.shortfall > 0 ? `+${step.shortfall.toLocaleString()}` : "Now";
+      const applyBtn = role && Number.isInteger(stepIndex)
+        ? `<button type="button" class="secondary apply-btn" data-apply-tip-role="${role}" data-apply-tip-index="${stepIndex}">Apply</button>`
+        : "";
       return `
         <div class="step-row">
           <div>
             <span class="need">${needText}</span> ${step.shortfall > 0 ? "total" : ""} ·
             <strong class="pet-${p?.quality}">${p?.petName ?? "Reallocation"}</strong> P${p?.fromPage ?? 0}→P${p?.toPage ?? 0}${swapText}
           </div>
-          <span class="gain">+${formatScore(step.gain)}</span>
+          <div class="step-actions">
+            <span class="gain">+${formatScore(step.gain)}</span>
+            ${applyBtn}
+          </div>
         </div>
       `;
     }
@@ -1057,11 +1090,14 @@
                 ${needHtml} · new spend ${target.spent.toLocaleString()} / ${target.budget.toLocaleString()} (leftover ${target.leftover.toLocaleString()})
               </div>
               ${renderSwapChips(target.moves ?? [], p)}
+              <div class="cmp-actions" style="margin-top:6px;">
+                <button type="button" class="secondary apply-btn" data-apply-tip-role="${rm.key}" data-apply-tip-index="0">Apply tip</button>
+              </div>
             </div>
             ${followUps.length ? `
               <div class="steps-followups">
                 <div class="sf-title muted">Following steps as you gain more (total extra needed)</div>
-                ${followUps.map(renderStepRow).join("")}
+                ${followUps.map((step, idx) => renderStepRow(step, rm.key, idx + 1)).join("")}
               </div>
             ` : ""}
             ${fitLine}
@@ -1130,7 +1166,7 @@
     });
     renderBreakpointToggle();
 
-    runBtn.addEventListener("click", () => {
+    function runCalculation(options = {}) {
       if (state.enabled.size < 4) {
         updateGuardrail();
         return;
@@ -1216,6 +1252,7 @@
       document.getElementById("hero-title").textContent = `#1 ${best.mainSlot} Main`;
       document.getElementById("hero-slots").textContent = `50% Sides: ${best.sideSlots.join(", ")}`;
       document.getElementById("hero-score").textContent = `${best.totalScore.toFixed(2)} pts`;
+      document.getElementById("apply-best-btn").disabled = false;
 
       document.getElementById("hero-stats").innerHTML = DISPLAY_STATS.map((k) => `
         <div class="stat-pill">
@@ -1250,6 +1287,7 @@
             stats: r.stats?.total ?? {},
             baselineStats,
             chips: invested,
+            actions: `<button type="button" class="secondary apply-btn" data-apply-candidate="${idx + 1}">Apply to my setup</button>`,
             compact: true,
           });
         }).join("");
@@ -1287,8 +1325,78 @@
         });
       }).join("");
 
-      status.textContent = `Done (${activePets.length} active pets)`;
+      status.textContent = options.statusMessage ?? `Done (${activePets.length} active pets)`;
+    }
+
+    function applySetupAllocation(allocations, label) {
+      const result = applyAllocationToSetup({
+        catalog: FANTOMON_CATALOG,
+        trees: PET_TREES,
+        progressByPet: state.progress,
+        bagByRole: state.materials,
+        allocations,
+      });
+
+      if (!result.changed) {
+        status.textContent = `${label} is already applied to your completed pages.`;
+        return;
+      }
+
+      state.progress = result.progress;
+      state.materials = result.materials;
+      syncProgressUI();
+      saveState();
+
+      const roleNotes = roleMeta
+        .filter((rm) => result.roles[rm.key]?.changed)
+        .map((rm) => {
+          const info = result.roles[rm.key];
+          const bagValue = materialsToBudget(info.newBag);
+          const shortfallNote = info.addedShortfall > 0
+            ? ` (+${info.addedShortfall.toLocaleString()} added to cover shortfall)`
+            : "";
+          return `${rm.label} bag ${bagValue.toLocaleString()}${shortfallNote}`;
+        })
+        .join(" · ");
+      const message = `Applied ${label}.${roleNotes ? ` ${roleNotes}.` : ""}`;
+
+      trackGoat({
+        path: "/event/apply-setup",
+        title: "Apply setup",
+        event: true,
+      });
+      runCalculation({ statusMessage: message });
+    }
+
+    document.getElementById("apply-best-btn").addEventListener("click", () => {
+      if (!lastRun) return;
+      applySetupAllocation(lastRun.best.allocations, "#1 setup");
     });
+
+    document.getElementById("hero-runners").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-apply-candidate]");
+      if (!btn || !lastRun) return;
+      const candidateIndex = Number(btn.dataset.applyCandidate);
+      const candidate = lastRun.best.topCandidates?.[candidateIndex];
+      if (!candidate) return;
+      applySetupAllocation(candidate.allocations, `#${candidateIndex + 1} setup`);
+    });
+
+    leftoverGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-apply-tip-role]");
+      if (!btn || !lastRun) return;
+      const role = btn.dataset.applyTipRole;
+      const stepIndex = Number(btn.dataset.applyTipIndex) || 0;
+      const advice = breakpointView === "current"
+        ? lastRun.currentAdvice
+        : lastRun.best.leftoverAdvice;
+      const step = advice?.[role]?.steps?.[stepIndex];
+      if (!step?.allocations) return;
+      const roleLabel = roleMeta.find((rm) => rm.key === role)?.label ?? role;
+      applySetupAllocation(step.allocations, `${roleLabel} tip ${stepIndex + 1}`);
+    });
+
+    runBtn.addEventListener("click", () => runCalculation());
   </script>
 </body>
 </html>

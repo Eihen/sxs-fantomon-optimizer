@@ -131,6 +131,7 @@ function makeStep({
   stepDeltaCost,
   moves,
   primary,
+  allocations,
 }) {
   return {
     index,
@@ -146,6 +147,7 @@ function makeStep({
     stepDeltaCost,
     moves,
     primary,
+    allocations: { ...allocations },
     // Flat convenience fields for the primary increased pet.
     petId: primary?.petId ?? null,
     petName: primary?.petName ?? null,
@@ -206,6 +208,7 @@ function findNextOptimizedSteps(
           stepDeltaCost: atBudget.exactCost - curSpent,
           moves,
           primary,
+          allocations: atBudget.picks,
         })
       );
       curPicks = atBudget.picks;
@@ -271,6 +274,7 @@ function findNextOptimizedSteps(
         stepDeltaCost: res.exactCost - curSpent,
         moves,
         primary,
+        allocations: res.picks,
       })
     );
 
