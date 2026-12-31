@@ -7,10 +7,11 @@
  *   [changed-synchro bitmask + changed values] if flags bit 1
  *   [changed-materials bitmask + changed values] if flags bit 2
  *   [progress entries]           if flags bit 5
- *   [priority permutation rank]  if preset code is custom
+ *   [priority permutation rank + tier counts] if flags bit 6 (custom tiers)
+ *   [legacy priority permutation rank] if old custom link without bit 6
  *
  * Defaults (all pets enabled, catalog synchro, default materials, zero
- * progress, DPS priority) are omitted so the common link stays very short.
+ * progress, DPS tier priority) are omitted so the common link stays very short.
  */
 import {
   DEFAULT_MATERIALS,
@@ -20,6 +21,13 @@ import {
   WEIGHT_PRESETS,
 } from "./fantomonLibrary.js";
 import { PET_TREES } from "./petTrees.js";
+import {
+  clonePriorityTiers,
+  flattenPriorityTiers,
+  isValidPriorityTiers,
+  legacyPriorityToTiers,
+  priorityTiersEqual,
+} from "./weights.js";
 import {
   createEmptyProgress,
   normalizePetProgress,
@@ -190,17 +198,21 @@ function normalizeCount(value) {
   return Number.isFinite(num) ? Math.trunc(num) : 0;
 }
 
-function resolvePriority(state) {
-  if (isStatPermutation(state.priority)) return [...state.priority];
-  if (WEIGHT_PRESETS[state.preset]) return [...WEIGHT_PRESETS[state.preset].priority];
-  return [...WEIGHT_PRESETS.dps.priority];
+function resolvePriorityTiers(state) {
+  if (isValidPriorityTiers(state?.priorityTiers)) {
+    return clonePriorityTiers(state.priorityTiers);
+  }
+  if (isStatPermutation(state?.priority)) {
+    return legacyPriorityToTiers(state.priority);
+  }
+  return clonePriorityTiers(WEIGHT_PRESETS.dps.tiers);
 }
 
-function resolvePresetCode(state, priority) {
-  if (state.preset === "dps" && sameOrder(priority, WEIGHT_PRESETS.dps.priority)) {
+function resolvePresetCode(tiers) {
+  if (priorityTiersEqual(tiers, WEIGHT_PRESETS.dps.tiers)) {
     return PRESET_CODES.dps;
   }
-  if (state.preset === "tank" && sameOrder(priority, WEIGHT_PRESETS.tank.priority)) {
+  if (priorityTiersEqual(tiers, WEIGHT_PRESETS.tank.tiers)) {
     return PRESET_CODES.tank;
   }
   return PRESET_CODES.custom;
@@ -261,15 +273,17 @@ export function encodeShareState(state) {
   }
   const progressCustom = progressEntries.length > 0;
 
-  const priority = resolvePriority(state);
-  const presetCode = resolvePresetCode(state, priority);
+  const priorityTiers = resolvePriorityTiers(state);
+  const presetCode = resolvePresetCode(priorityTiers);
+  const customTierLayout = presetCode === PRESET_CODES.custom;
 
   const flags =
     (enabledCustom ? 1 : 0) |
     (synchroCustom ? 2 : 0) |
     (materialsCustom ? 4 : 0) |
     (presetCode << 3) |
-    (progressCustom ? 32 : 0);
+    (progressCustom ? 32 : 0) |
+    (customTierLayout ? 64 : 0);
   writeVarint(bytes, flags);
 
   if (enabledCustom) writeVarint(bytes, enabledMask);
@@ -292,7 +306,10 @@ export function encodeShareState(state) {
     }
   }
   if (presetCode === PRESET_CODES.custom) {
-    writeVarint(bytes, encodePermutation(priority, STAT_KEYS));
+    const order = flattenPriorityTiers(priorityTiers);
+    writeVarint(bytes, encodePermutation(order, STAT_KEYS));
+    writeVarint(bytes, priorityTiers.main.length);
+    writeVarint(bytes, priorityTiers.secondary.length);
   }
 
   return bytesToBase64Url(bytes);
@@ -305,9 +322,13 @@ export function decodeShareState(encoded) {
   if (version !== SHARE_VERSION) throw new Error("Unsupported share link version");
 
   const flags = readVarint(bytes, cursor);
-  if (flags > 0x3f) throw new Error("Invalid share flags");
+  if (flags > 0x7f) throw new Error("Invalid share flags");
   const presetCode = (flags >> 3) & 0x03;
   if (presetCode >= CODE_PRESETS.length) throw new Error("Invalid share preset");
+  const tieredCustom = (flags & 64) !== 0;
+  if (tieredCustom && presetCode !== PRESET_CODES.custom) {
+    throw new Error("Invalid share flags");
+  }
 
   const enabled = new Set(PET_IDS);
   if (flags & 1) {
@@ -381,9 +402,38 @@ export function decodeShareState(encoded) {
   }
 
   const preset = CODE_PRESETS[presetCode];
-  const priority = presetCode === PRESET_CODES.custom
-    ? decodePermutation(readVarint(bytes, cursor), STAT_KEYS)
-    : [...WEIGHT_PRESETS[preset].priority];
+  let priorityTiers;
+  let priorityWasLegacy = false;
+  let legacyPriorityOrder = null;
+
+  if (presetCode === PRESET_CODES.custom) {
+    const order = decodePermutation(readVarint(bytes, cursor), STAT_KEYS);
+    if (tieredCustom) {
+      const mainCount = readVarint(bytes, cursor);
+      const secondaryCount = readVarint(bytes, cursor);
+      if (
+        mainCount > STAT_KEYS.length ||
+        secondaryCount > STAT_KEYS.length - mainCount
+      ) {
+        throw new Error("Invalid share priority tiers");
+      }
+      priorityTiers = {
+        main: order.slice(0, mainCount),
+        secondary: order.slice(mainCount, mainCount + secondaryCount),
+        low: order.slice(mainCount + secondaryCount),
+      };
+    } else {
+      priorityTiers = legacyPriorityToTiers(order);
+      const oldDpsOrder = flattenPriorityTiers(WEIGHT_PRESETS.dps.tiers);
+      const oldTankOrder = flattenPriorityTiers(WEIGHT_PRESETS.tank.tiers);
+      if (!sameOrder(order, oldDpsOrder) && !sameOrder(order, oldTankOrder)) {
+        priorityWasLegacy = true;
+        legacyPriorityOrder = [...order];
+      }
+    }
+  } else {
+    priorityTiers = clonePriorityTiers(WEIGHT_PRESETS[preset].tiers);
+  }
 
   if (cursor.i !== bytes.length) throw new Error("Unexpected trailing share data");
 
@@ -393,7 +443,10 @@ export function decodeShareState(encoded) {
     materials,
     progress,
     preset,
-    priority,
+    priorityTiers,
+    priority: flattenPriorityTiers(priorityTiers),
+    priorityWasLegacy,
+    legacyPriorityOrder,
   };
 }
 

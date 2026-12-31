@@ -137,24 +137,32 @@ inherited(pet, r, p) = (SLOT_SHARES[slot] + synchro) × pct(pet, r, p)</div>
 
       <h3>7. Weighted value and total score</h3>
       <div class="formula">STAT_REFERENCES[k] = max_role PET_TREES[role][STAT_REFERENCE_PAGE - 1][k]
-w = priorityToWeights(priorityOrder)     // w[k] = rankFactor[k] / STAT_REFERENCES[k]
+w = priorityTiersToWeights(priorityTiers)
+  // w[k] = tierMultiplier[tier] × orderBoost(position, tierSize) / STAT_REFERENCES[k]
 baseScore_pet = pet.baseScore ?? 0
 
 V_pet(p) = baseScore_pet + Σ STAT_KEYS w[k] × stat_pet,k(p)
 Score = Σ_roles Σ_pets in role (SLOT_SHARES[slot_pet] + synchro_pet) × V_pet(pages_pet)
 subject to Σ_pets in role cost_pet(pages_pet) ≤ budget_role
            0 ≤ pages_pet ≤ MAX_APTITUDE_PAGES</div>
-      <p class="muted">Raw stats are divided by a fixed per-stat reference before weighting. The reference comes from the same page number (<code>STAT_REFERENCE_PAGE = <span id="stat-reference-page"></span></code>) across all three role trees, using that page's largest value for the stat. This puts every stat into comparable “page-worth” units so the priority order drives the score instead of raw stat magnitude. <code>pet.baseScore</code> is currently unset (0) for all pets. Page costs come from the cumulative sum of <code>PET_TREES[role][i].cost</code>. Displayed setup stats use the same per-pet formulas and shares, summed by role and overall; only the score uses normalized weights.</p>
+      <p class="muted">Raw stats are divided by a fixed per-stat reference before weighting. The reference comes from the same page number (<code>STAT_REFERENCE_PAGE = <span id="stat-reference-page"></span></code>) across all three role trees, using that page's largest value for the stat. This puts every stat into comparable “page-worth” units so category and priority order drive the score instead of raw stat magnitude. <code>pet.baseScore</code> is currently unset (0) for all pets. Page costs come from the cumulative sum of <code>PET_TREES[role][i].cost</code>. Displayed setup stats use the same per-pet formulas and shares, summed by role and overall; only the score uses normalized weights.</p>
 
       <h3>8. Worked example</h3>
       <p class="muted" id="example-caption"></p>
       <div id="example-table" class="table-scroll"></div>
 
       <h3>9. Stat priority weights</h3>
-      <div class="formula">rankFactor = (STAT_KEYS.length - index) / STAT_KEYS.length
-weight[k] = rankFactor / STAT_REFERENCES[k]
+      <div class="formula">PRIORITY_TIER_KEYS = ["main", "secondary", "low"]
+PRIORITY_TIER_MULTIPLIERS = { main: 1.00, secondary: 0.25, low: 0.05 }
+PRIORITY_ORDER_BOOST_RANGE = 0.20
+
+orderBoost(position, count) = count ≤ 1 ? 1
+  : 1 − PRIORITY_ORDER_BOOST_RANGE × position / (count − 1)
+weight[k] = PRIORITY_TIER_MULTIPLIERS[tier]
+          × orderBoost(position, count)
+          / STAT_REFERENCES[k]
 STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][k]</div>
-      <p class="muted"><code>index</code> is 0-based in the priority order (<code>WEIGHT_PRESETS.dps.priority</code> or <code>WEIGHT_PRESETS.tank.priority</code>), so the first stat has <code>rankFactor = 1.0</code>. The reference page is the same page number across role trees, so a page-1 stat is never compared against a different page-number stat.</p>
+      <p class="muted">Each stat belongs to one of three priority categories. The category multiplier creates a large separation between groups (Main 1.0×, Secondary 0.25×, Low 0.05×), while the order boost inside a category ranges from 1.0× at the top to 0.8× at the bottom. <code>position</code> is the 0-based index inside that category and <code>count</code> is the number of stats in it; a category with 0 or 1 stat receives a boost of 1.0×. The reference page is the same page number across role trees, so a page-1 stat is never compared against a different page-number stat.</p>
       <div id="weight-table" class="table-scroll"></div>
       <div id="preset-order" class="muted" style="margin-top:8px;"></div>
 
@@ -267,9 +275,14 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
       TREE_REPEAT_START_PAGE,
     } from "./petTrees.js";
     import {
+      PRIORITY_ORDER_BOOST_RANGE,
+      PRIORITY_TIER_KEYS,
+      PRIORITY_TIER_LABELS,
+      PRIORITY_TIER_MULTIPLIERS,
       STAT_REFERENCES,
       STAT_REFERENCE_PAGE,
-      priorityToWeights,
+      getPriorityTierEffectiveMultiplier,
+      priorityTiersToWeights,
     } from "./weights.js";
     import {
       PAGE_COST_TEMPLATES,
@@ -466,8 +479,18 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
 
     // Weight table
     document.getElementById("stat-reference-page").textContent = STAT_REFERENCE_PAGE;
-    const dpsWeights = priorityToWeights(WEIGHT_PRESETS.dps.priority);
-    const tankWeights = priorityToWeights(WEIGHT_PRESETS.tank.priority);
+    const dpsWeights = priorityTiersToWeights(WEIGHT_PRESETS.dps.tiers);
+    const tankWeights = priorityTiersToWeights(WEIGHT_PRESETS.tank.tiers);
+
+    function tierPlacement(tiers, key) {
+      for (const tier of PRIORITY_TIER_KEYS) {
+        const position = tiers[tier].indexOf(key);
+        if (position >= 0) {
+          return { tier, position, count: tiers[tier].length };
+        }
+      }
+      return null;
+    }
 
     document.getElementById("weight-table").innerHTML = `
       <table>
@@ -475,17 +498,24 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
           <tr>
             <th>Stat</th>
             <th>Reference</th>
-            <th>Weight formula</th>
-            <th class="num">DPS rank</th>
+            <th>DPS placement</th>
+            <th class="num">DPS mult.</th>
             <th class="num">DPS weight</th>
-            <th class="num">Tank rank</th>
+            <th>Tank placement</th>
+            <th class="num">Tank mult.</th>
             <th class="num">Tank weight</th>
           </tr>
         </thead>
         <tbody>
           ${STAT_KEYS.map((key) => {
-            const dpsIdx = WEIGHT_PRESETS.dps.priority.indexOf(key);
-            const tankIdx = WEIGHT_PRESETS.tank.priority.indexOf(key);
+            const dpsPlacement = tierPlacement(WEIGHT_PRESETS.dps.tiers, key);
+            const tankPlacement = tierPlacement(WEIGHT_PRESETS.tank.tiers, key);
+            const dpsMult = getPriorityTierEffectiveMultiplier(
+              dpsPlacement.tier, dpsPlacement.position, dpsPlacement.count
+            );
+            const tankMult = getPriorityTierEffectiveMultiplier(
+              tankPlacement.tier, tankPlacement.position, tankPlacement.count
+            );
             return `
               <tr>
                 <td>${STAT_LABELS[key]}<br><code>k = ${key}</code></td>
@@ -493,10 +523,11 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
                   <code>STAT_REFERENCES.${key}</code>
                   <br><strong>${STAT_REFERENCES[key]}</strong>
                 </td>
-                <td><code>weight[${key}] = rankFactor / ${STAT_REFERENCES[key]}</code></td>
-                <td class="num">${dpsIdx + 1}</td>
+                <td>${PRIORITY_TIER_LABELS[dpsPlacement.tier]} #${dpsPlacement.position + 1}</td>
+                <td class="num">${dpsMult.toFixed(3)}×</td>
                 <td class="num">${dpsWeights[key].toPrecision(4)}</td>
-                <td class="num">${tankIdx + 1}</td>
+                <td>${PRIORITY_TIER_LABELS[tankPlacement.tier]} #${tankPlacement.position + 1}</td>
+                <td class="num">${tankMult.toFixed(3)}×</td>
                 <td class="num">${tankWeights[key].toPrecision(4)}</td>
               </tr>
             `;
@@ -504,9 +535,16 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
         </tbody>
       </table>
     `;
+
+    function presetTiersMarkup(name) {
+      const tiers = WEIGHT_PRESETS[name].tiers;
+      return PRIORITY_TIER_KEYS
+        .map((tier) => `<strong>${PRIORITY_TIER_LABELS[tier]}:</strong> ${tiers[tier].map((k) => STAT_LABELS[k]).join(" &gt; ") || "—"}`)
+        .join(" &nbsp;|&nbsp; ");
+    }
     document.getElementById("preset-order").innerHTML = `
-      <strong>DPS order (<code>WEIGHT_PRESETS.dps.priority</code>):</strong> ${WEIGHT_PRESETS.dps.priority.map((k) => STAT_LABELS[k]).join(" &gt; ")}<br>
-      <strong>Tank order (<code>WEIGHT_PRESETS.tank.priority</code>):</strong> ${WEIGHT_PRESETS.tank.priority.map((k) => STAT_LABELS[k]).join(" &gt; ")}
+      <strong>DPS preset (<code>WEIGHT_PRESETS.dps.tiers</code>):</strong> ${presetTiersMarkup("dps")}<br>
+      <strong>Tank preset (<code>WEIGHT_PRESETS.tank.tiers</code>):</strong> ${presetTiersMarkup("tank")}
     `;
 
     // Hardcoded constants
@@ -547,6 +585,9 @@ STAT_REFERENCES[k] = max over roles of PET_TREES[role][STAT_REFERENCE_PAGE - 1][
       ["STAT_KEYS", STAT_KEYS.join(", "), "All weighted stat keys"],
       ["STAT_REFERENCE_PAGE", String(STAT_REFERENCE_PAGE), "Reference page index (1-based), same page across role trees"],
       ["STAT_REFERENCES", STAT_KEYS.map((k) => `${k}: ${STAT_REFERENCES[k]}`).join(", "), "Page-normalization reference per stat (max across roles on STAT_REFERENCE_PAGE)"],
+      ["PRIORITY_TIER_KEYS", PRIORITY_TIER_KEYS.join(", "), "Priority categories in display order"],
+      ["PRIORITY_TIER_MULTIPLIERS", Object.entries(PRIORITY_TIER_MULTIPLIERS).map(([k, v]) => `${k}: ${v}`).join(", "), "Category weight multipliers"],
+      ["PRIORITY_ORDER_BOOST_RANGE", String(PRIORITY_ORDER_BOOST_RANGE), "Within-category boost drops linearly from 1.0× to 1 − range"],
       ["FLAT_STAT_KEYS", FLAT_STAT_KEYS.join(", "), "Flat stat keys"],
       ["PCT_STAT_KEYS", PCT_STAT_KEYS.join(", "), "Percentage stat keys"],
       ["FLAT_PCT_KEYS", Object.entries(FLAT_PCT_KEYS).map(([k, v]) => `${k} → ${v}`).join(" · "), "Flat stat to matching percent-node field"],

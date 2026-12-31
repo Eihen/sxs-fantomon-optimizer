@@ -178,15 +178,24 @@ export const STAT_LABELS = {
 export const WEIGHT_PRESETS = {
   dps: {
     label: "DPS Preset",
-    priority: ["dmgBoost", "critRate", "accuracy", "atk", "spd", "dmgReduction", "def", "hp", "blockRate"],
+    tiers: {
+      main: ["dmgBoost", "critRate", "accuracy", "atk"],
+      secondary: ["spd"],
+      low: ["dmgReduction", "def", "hp", "blockRate"],
+    },
   },
   tank: {
     label: "Tank Preset",
-    priority: ["blockRate", "dmgReduction", "def", "hp", "spd", "dmgBoost", "atk", "critRate", "accuracy"],
+    tiers: {
+      main: ["blockRate", "dmgReduction", "def", "hp"],
+      secondary: ["spd"],
+      low: ["dmgBoost", "atk", "critRate", "accuracy"],
+    },
   },
 };
 
 /**
- * Stat-priority presets. Weights themselves are derived from the priority
- * order in `weights.js` using page-normalized references (`STAT_REFERENCES`).
+ * Stat-priority presets. Weights themselves are derived from the tiered
+ * priority order in `weights.js` using page-normalized references
+ * (`STAT_REFERENCES`), category multipliers, and within-category order boosts.
  */

@@ -68,9 +68,27 @@
     .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     .section-head h2 { margin-bottom: 4px; }
 
-    .priority-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .prio-item { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 8px; font-size: 12px; }
-    .prio-item button { padding: 1px 6px; font-size: 11px; border-radius: 6px; }
+    .priority-tiers { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .priority-tier { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .priority-tier.drag-over { outline: 2px dashed var(--accent); outline-offset: 1px; }
+    .priority-tier-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .priority-tier-title { font-size: 12px; font-weight: 700; }
+    .priority-tier-mult { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .priority-tier-list { display: flex; flex-direction: column; gap: 5px; min-height: 34px; }
+    .priority-item { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; font-size: 12px; cursor: grab; }
+    .priority-item.dragging { opacity: 0.4; }
+    .priority-item.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+    .priority-tier-list.drop-end { box-shadow: inset 0 -2px 0 var(--accent); }
+    .priority-item-name { flex: 1; min-width: 84px; }
+    .priority-handle { color: var(--muted); cursor: grab; user-select: none; padding: 0 2px; }
+    .priority-item-mult { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .priority-item button { padding: 1px 6px; font-size: 11px; border-radius: 6px; }
+    .priority-item select { font-size: 11px; padding: 2px 4px; max-width: 96px; }
+    .priority-empty { color: var(--muted); font-size: 11px; padding: 6px 4px; border: 1px dashed var(--border); border-radius: 6px; text-align: center; }
+    .priority-warning { margin: 8px 0; }
+    .priority-feedback { font-size: 11px; color: var(--muted); align-self: center; }
+    .warn-box { border: 1px solid var(--warn); background: rgba(251, 191, 36, 0.08); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+    .warn-box button { margin-top: 6px; padding: 3px 8px; font-size: 11px; }
 
     /* Visual results */
     .hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-left: 4px solid var(--accent); }
@@ -206,17 +224,17 @@
 
       <div class="card">
         <h2>Stat Optimization Priority</h2>
-        <div class="preset-row">
-          <button id="preset-dps" type="button" class="secondary active">DPS Preset</button>
-          <button id="preset-tank" type="button" class="secondary">Tank Preset</button>
-          <button id="toggle-adv" type="button" class="secondary">Advanced Order</button>
+        <div class="preset-row" style="margin-bottom:6px;">
+          <button id="preset-dps" type="button" class="secondary">Load DPS preset</button>
+          <button id="preset-tank" type="button" class="secondary">Load Tank preset</button>
+          <span id="preset-feedback" class="priority-feedback"></span>
         </div>
-        <div id="priority-summary" class="muted"></div>
-        <div id="priority-formula-note" class="muted" style="margin-top:6px;font-size:12px;"></div>
+        <div id="priority-migration-warning" class="priority-warning"></div>
+        <div id="priority-formula-note" class="muted" style="font-size:12px;"></div>
+        <div id="priority-tiers" class="priority-tiers"></div>
         <div class="muted" style="margin-top:8px;font-size:12px;">
           <strong>Tank preset is a guess:</strong> I don't know what the actual tank stat priorities should be and just threw a random order together. If you have a better suggestion, let me know!
         </div>
-        <div id="advanced-priority" class="priority-list" style="display:none;"></div>
       </div>
     </section>
 
@@ -282,8 +300,16 @@
       materialsToBudget,
     } from "./fantomonLibrary.js";
     import {
+      PRIORITY_ORDER_BOOST_RANGE,
+      PRIORITY_TIER_KEYS,
+      PRIORITY_TIER_LABELS,
+      PRIORITY_TIER_MULTIPLIERS,
       STAT_REFERENCE_PAGE,
-      priorityToWeights,
+      clonePriorityTiers,
+      flattenPriorityTiers,
+      getPriorityTierEffectiveMultiplier,
+      isValidPriorityTiers,
+      priorityTiersToWeights,
     } from "./weights.js";
     import { PET_TREES } from "./petTrees.js";
     import { optimizeFantomonSetup } from "./optimizer.js";
@@ -343,10 +369,29 @@
       progress: Object.fromEntries(
         FANTOMON_CATALOG.map((p) => [p.id, createEmptyProgress()])
       ),
-      preset: "dps",
-      priority: [...WEIGHT_PRESETS.dps.priority],
-      advancedOpen: false,
+      priorityTiers: clonePriorityTiers(WEIGHT_PRESETS.dps.tiers),
+      priorityNeedsReview: false,
+      legacyPriorityOrder: null,
+      legacyPrioritySource: null,
     };
+
+    function sameStatOrder(a, b) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+        a.every((value, idx) => value === b[idx]);
+    }
+
+    function isStatPermutation(order) {
+      if (!Array.isArray(order) || order.length !== STAT_KEYS.length) return false;
+      const seen = new Set();
+      for (const stat of order) {
+        if (!STAT_KEYS.includes(stat) || seen.has(stat)) return false;
+        seen.add(stat);
+      }
+      return true;
+    }
+
+    const LEGACY_DPS_ORDER = flattenPriorityTiers(WEIGHT_PRESETS.dps.tiers);
+    const LEGACY_TANK_ORDER = flattenPriorityTiers(WEIGHT_PRESETS.tank.tiers);
 
     let loadedFromShare = false;
     let shareError = false;
@@ -358,8 +403,12 @@
         state.synchro = { ...shared.synchro };
         state.materials = shared.materials;
         state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, shared.progress);
-        state.preset = shared.preset;
-        state.priority = [...shared.priority];
+        state.priorityTiers = clonePriorityTiers(shared.priorityTiers);
+        state.priorityNeedsReview = Boolean(shared.priorityWasLegacy);
+        state.legacyPriorityOrder = shared.legacyPriorityOrder
+          ? [...shared.legacyPriorityOrder]
+          : null;
+        state.legacyPrioritySource = shared.priorityWasLegacy ? "share" : null;
         loadedFromShare = true;
       } catch (_) {
         shareError = true;
@@ -376,13 +425,27 @@
         if (saved?.progress) {
           state.progress = normalizeProgressMap(FANTOMON_CATALOG, PET_TREES, saved.progress);
         }
-        if (saved?.preset && (WEIGHT_PRESETS[saved.preset] || saved.preset === "custom")) {
-          state.preset = saved.preset;
+        if (isValidPriorityTiers(saved?.priorityTiers)) {
+          state.priorityTiers = clonePriorityTiers(saved.priorityTiers);
+        } else if (isStatPermutation(saved?.priority)) {
+          if (sameStatOrder(saved.priority, LEGACY_DPS_ORDER)) {
+            state.priorityTiers = clonePriorityTiers(WEIGHT_PRESETS.dps.tiers);
+          } else if (sameStatOrder(saved.priority, LEGACY_TANK_ORDER)) {
+            state.priorityTiers = clonePriorityTiers(WEIGHT_PRESETS.tank.tiers);
+          } else {
+            state.priorityTiers = clonePriorityTiers(WEIGHT_PRESETS.dps.tiers);
+            state.priorityNeedsReview = true;
+            state.legacyPriorityOrder = [...saved.priority];
+            state.legacyPrioritySource = "local";
+          }
         }
-        if (Array.isArray(saved?.priority) && saved.priority.length === STAT_KEYS.length) {
-          state.priority = saved.priority;
+        if (saved?.priorityNeedsReview === true && isValidPriorityTiers(saved?.priorityTiers)) {
+          state.priorityNeedsReview = true;
+          if (isStatPermutation(saved.legacyPriorityOrder)) {
+            state.legacyPriorityOrder = [...saved.legacyPriorityOrder];
+          }
+          state.legacyPrioritySource = saved.legacyPrioritySource === "share" ? "share" : "local";
         }
-        if (typeof saved?.advancedOpen === "boolean") state.advancedOpen = saved.advancedOpen;
       } catch (_) {}
     }
 
@@ -406,9 +469,10 @@
           synchro: state.synchro,
           materials: state.materials,
           progress: state.progress,
-          preset: state.preset,
-          priority: state.priority,
-          advancedOpen: state.advancedOpen,
+          priorityTiers: state.priorityTiers,
+          priorityNeedsReview: state.priorityNeedsReview,
+          legacyPriorityOrder: state.legacyPriorityOrder,
+          legacyPrioritySource: state.legacyPrioritySource,
         }));
       } catch (_) {}
     }, 250);
@@ -803,59 +867,245 @@
       saveState();
     });
 
-    const prioSummary = document.getElementById("priority-summary");
     const prioFormulaNote = document.getElementById("priority-formula-note");
-    const advBox = document.getElementById("advanced-priority");
+    const priorityTiersBox = document.getElementById("priority-tiers");
+    const migrationWarning = document.getElementById("priority-migration-warning");
     const presetDpsBtn = document.getElementById("preset-dps");
     const presetTankBtn = document.getElementById("preset-tank");
-    const toggleAdvBtn = document.getElementById("toggle-adv");
+    const presetFeedback = document.getElementById("preset-feedback");
+
+    let presetFeedbackTimer = null;
+    let draggedStat = null;
+    let dropTarget = null;
+
+    function setPresetFeedback(text) {
+      presetFeedback.textContent = text;
+      if (presetFeedbackTimer) clearTimeout(presetFeedbackTimer);
+      presetFeedbackTimer = null;
+      if (text) {
+        presetFeedbackTimer = setTimeout(() => {
+          presetFeedback.textContent = "";
+          presetFeedbackTimer = null;
+        }, 4000);
+      }
+    }
+
+    function markPriorityReviewed() {
+      state.priorityNeedsReview = false;
+      state.legacyPriorityOrder = null;
+      state.legacyPrioritySource = null;
+    }
+
+    function renderMigrationWarning() {
+      if (!state.priorityNeedsReview) {
+        migrationWarning.innerHTML = "";
+        return;
+      }
+      const previous = isStatPermutation(state.legacyPriorityOrder)
+        ? state.legacyPriorityOrder.map((k) => STAT_LABELS[k]).join(" > ")
+        : "";
+      const detail = state.legacyPrioritySource === "share"
+        ? "This shared link uses the old single-list priority. It was split into Main (first 4), Secondary (next 1), and Low (last 4)."
+        : "Your saved stat priority uses the old single-list format and couldn't be converted automatically. DPS preset groups are loaded as a starting point.";
+      migrationWarning.innerHTML = `
+        <div class="warn-box">
+          <strong>Please review your stat priority.</strong>
+          ${detail} ${previous ? `Previous order: ${previous}.` : ""}
+          <div><button type="button" class="secondary" data-priority-ack>I've reviewed it</button></div>
+        </div>
+      `;
+    }
 
     function renderPriorityUI() {
-      presetDpsBtn.classList.toggle("active", state.preset === "dps");
-      presetTankBtn.classList.toggle("active", state.preset === "tank");
-      prioSummary.textContent = "Order: " + state.priority.map((k) => STAT_LABELS[k]).join(" > ");
-      prioFormulaNote.textContent = `Scores use page-normalized weights: each raw stat is divided by its page ${STAT_REFERENCE_PAGE} reference across the role trees, then weighted by its priority rank.`;
-      advBox.style.display = state.advancedOpen ? "flex" : "none";
-      advBox.innerHTML = state.priority.map((k, idx) => `
-        <div class="prio-item">
-          <span>${idx + 1}. ${STAT_LABELS[k]}</span>
-          <button type="button" class="secondary" data-move="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-          <button type="button" class="secondary" data-move="down" data-idx="${idx}" ${idx === state.priority.length - 1 ? "disabled" : ""}>↓</button>
-        </div>
-      `).join("");
+      renderMigrationWarning();
+      prioFormulaNote.textContent = `Each stat is normalized by its page ${STAT_REFERENCE_PAGE} reference, then weighted by category (Main ${PRIORITY_TIER_MULTIPLIERS.main}× · Secondary ${PRIORITY_TIER_MULTIPLIERS.secondary}× · Low ${PRIORITY_TIER_MULTIPLIERS.low}×) and a smaller order boost inside each category (top 1× → bottom ${(1 - PRIORITY_ORDER_BOOST_RANGE).toFixed(2)}×).`;
+      priorityTiersBox.innerHTML = PRIORITY_TIER_KEYS.map((tier) => {
+        const stats = state.priorityTiers[tier];
+        const rows = stats.map((stat, idx) => {
+          const effective = getPriorityTierEffectiveMultiplier(tier, idx, stats.length);
+          const label = STAT_LABELS[stat];
+          return `
+            <div class="priority-item" draggable="true" data-stat="${stat}" data-tier="${tier}" data-idx="${idx}">
+              <span class="priority-handle" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+              <span class="priority-item-name">${label}</span>
+              <span class="priority-item-mult" title="Effective multiplier before page normalization">${effective.toFixed(2)}×</span>
+              <button type="button" class="secondary" data-prio-action="up" data-stat="${stat}" data-tier="${tier}" ${idx === 0 ? "disabled" : ""} aria-label="Move ${label} up">↑</button>
+              <button type="button" class="secondary" data-prio-action="down" data-stat="${stat}" data-tier="${tier}" ${idx === stats.length - 1 ? "disabled" : ""} aria-label="Move ${label} down">↓</button>
+              <select data-prio-action="tier" data-stat="${stat}" data-tier="${tier}" aria-label="Move ${label} to category">
+                ${PRIORITY_TIER_KEYS.map((t) => `<option value="${t}" ${t === tier ? "selected" : ""}>${PRIORITY_TIER_LABELS[t]}</option>`).join("")}
+              </select>
+            </div>
+          `;
+        }).join("");
+        return `
+          <section class="priority-tier" data-tier="${tier}">
+            <div class="priority-tier-head">
+              <span class="priority-tier-title">${PRIORITY_TIER_LABELS[tier]}</span>
+              <span class="priority-tier-mult">${PRIORITY_TIER_MULTIPLIERS[tier].toFixed(2)}× category multiplier</span>
+            </div>
+            <div class="priority-tier-list" data-tier-list="${tier}">
+              ${rows || `<div class="priority-empty">Drop a stat here</div>`}
+            </div>
+          </section>
+        `;
+      }).join("");
+    }
+
+    function findStatTier(stat) {
+      for (const tier of PRIORITY_TIER_KEYS) {
+        const idx = state.priorityTiers[tier].indexOf(stat);
+        if (idx >= 0) return { tier, idx };
+      }
+      return null;
+    }
+
+    function moveStatToTier(stat, targetTier, targetIndex = null) {
+      if (!PRIORITY_TIER_KEYS.includes(targetTier)) return false;
+      const source = findStatTier(stat);
+      if (!source) return false;
+      const sourceList = state.priorityTiers[source.tier];
+      const targetList = state.priorityTiers[targetTier];
+
+      if (source.tier === targetTier) {
+        if (typeof targetIndex !== "number" || !Number.isFinite(targetIndex)) {
+          return false;
+        }
+        sourceList.splice(source.idx, 1);
+        let finalIdx = Math.trunc(targetIndex);
+        if (source.idx < finalIdx) finalIdx -= 1;
+        finalIdx = Math.max(0, Math.min(finalIdx, sourceList.length));
+        sourceList.splice(finalIdx, 0, stat);
+        return finalIdx !== source.idx;
+      }
+
+      sourceList.splice(source.idx, 1);
+      const insertIdx = typeof targetIndex === "number" && Number.isFinite(targetIndex)
+        ? Math.max(0, Math.min(Math.trunc(targetIndex), targetList.length))
+        : targetList.length;
+      targetList.splice(insertIdx, 0, stat);
+      return true;
+    }
+
+    function commitPriorityChange() {
+      markPriorityReviewed();
+      renderPriorityUI();
+      saveState();
+    }
+
+    function cleanupDragState() {
+      draggedStat = null;
+      dropTarget = null;
+      priorityTiersBox.querySelectorAll(".dragging, .drag-over, .drop-before, .drop-end")
+        .forEach((el) => el.classList.remove("dragging", "drag-over", "drop-before", "drop-end"));
     }
 
     presetDpsBtn.addEventListener("click", () => {
-      state.preset = "dps";
-      state.priority = [...WEIGHT_PRESETS.dps.priority];
+      state.priorityTiers = clonePriorityTiers(WEIGHT_PRESETS.dps.tiers);
+      markPriorityReviewed();
       renderPriorityUI();
       saveState();
+      setPresetFeedback("DPS preset loaded — adjust freely.");
     });
     presetTankBtn.addEventListener("click", () => {
-      state.preset = "tank";
-      state.priority = [...WEIGHT_PRESETS.tank.priority];
+      state.priorityTiers = clonePriorityTiers(WEIGHT_PRESETS.tank.tiers);
+      markPriorityReviewed();
+      renderPriorityUI();
+      saveState();
+      setPresetFeedback("Tank preset loaded — adjust freely.");
+    });
+
+    migrationWarning.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-priority-ack]")) return;
+      markPriorityReviewed();
       renderPriorityUI();
       saveState();
     });
-    toggleAdvBtn.addEventListener("click", () => {
-      state.advancedOpen = !state.advancedOpen;
-      renderPriorityUI();
-      saveState();
-    });
-    advBox.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-move]");
+
+    priorityTiersBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-prio-action]");
       if (!btn) return;
-      const idx = Number(btn.dataset.idx);
-      const dir = btn.dataset.move === "up" ? -1 : 1;
-      const target = idx + dir;
-      if (target < 0 || target >= state.priority.length) return;
-      const tmp = state.priority[idx];
-      state.priority[idx] = state.priority[target];
-      state.priority[target] = tmp;
-      state.preset = "custom";
-      renderPriorityUI();
-      saveState();
+      const { prioAction, stat, tier } = btn.dataset;
+      if (prioAction !== "up" && prioAction !== "down") return;
+      const source = findStatTier(stat);
+      if (!source || source.tier !== tier) return;
+      const targetIdx = source.idx + (prioAction === "up" ? -1 : 1);
+      if (targetIdx < 0 || targetIdx >= state.priorityTiers[tier].length) return;
+      const list = state.priorityTiers[tier];
+      [list[source.idx], list[targetIdx]] = [list[targetIdx], list[source.idx]];
+      commitPriorityChange();
     });
+
+    priorityTiersBox.addEventListener("change", (e) => {
+      const select = e.target.closest("select[data-prio-action='tier']");
+      if (!select) return;
+      const source = findStatTier(select.dataset.stat);
+      if (!source || source.tier === select.value) return;
+      if (moveStatToTier(select.dataset.stat, select.value, null)) {
+        commitPriorityChange();
+      }
+    });
+
+    priorityTiersBox.addEventListener("dragstart", (e) => {
+      if (e.target.closest("button, select")) {
+        e.preventDefault();
+        return;
+      }
+      const item = e.target.closest(".priority-item");
+      if (!item) return;
+      draggedStat = item.dataset.stat;
+      dropTarget = null;
+      item.classList.add("dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", draggedStat);
+      }
+    });
+
+    priorityTiersBox.addEventListener("dragover", (e) => {
+      if (!draggedStat) return;
+      const tierEl = e.target.closest(".priority-tier");
+      if (!tierEl) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      const tier = tierEl.dataset.tier;
+      const listEl = tierEl.querySelector(".priority-tier-list");
+      if (!listEl) return;
+      const items = [...listEl.querySelectorAll(".priority-item")];
+      let idx = items.length;
+      for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
+        if (e.clientY < rect.top + rect.height / 2) {
+          idx = i;
+          break;
+        }
+      }
+      dropTarget = { tier, index: idx };
+      priorityTiersBox.querySelectorAll(".drag-over, .drop-before, .drop-end")
+        .forEach((el) => el.classList.remove("drag-over", "drop-before", "drop-end"));
+      tierEl.classList.add("drag-over");
+      if (idx < items.length) {
+        items[idx].classList.add("drop-before");
+      } else {
+        listEl.classList.add("drop-end");
+      }
+    });
+
+    priorityTiersBox.addEventListener("drop", (e) => {
+      if (!draggedStat) return;
+      e.preventDefault();
+      const stat = draggedStat;
+      const target = dropTarget;
+      cleanupDragState();
+      if (!target) return;
+      if (moveStatToTier(stat, target.tier, target.index)) {
+        commitPriorityChange();
+      }
+    });
+
+    priorityTiersBox.addEventListener("dragend", () => {
+      cleanupDragState();
+    });
+
     renderPriorityUI();
 
     const shareBtn = document.getElementById("share-btn");
@@ -1186,7 +1436,7 @@
           toBagBudget(rm.key) + (progressByRole[rm.key]?.cost ?? 0),
         ])
       );
-      const weights = priorityToWeights(state.priority);
+      const weights = priorityTiersToWeights(state.priorityTiers);
 
       const best = optimizeFantomonSetup({
         pets: activePets,
